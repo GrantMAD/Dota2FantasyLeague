@@ -44,6 +44,19 @@ async function installFallbacks(page: Page) {
 }
 
 test.describe('uncovered shared UI', () => {
+  test('help page keeps FAQ answers interactive in the server-rendered page', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+    await page.goto('/help');
+
+    const faq = page.getByRole('button', { name: 'How do I join a league?' });
+    await expect(faq).toHaveAttribute('aria-expanded', 'false');
+    await faq.click();
+    await expect(faq).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByText(/browse public leagues or join a private league/)).toBeVisible();
+  });
+
   test('opens the command palette, searches, and navigates to a player', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);

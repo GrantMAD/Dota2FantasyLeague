@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { memo, useCallback, useEffect, useState, useRef } from 'react';
 import { useAccessibleDialog } from './use-accessible-dialog';
 import { useDataFreshness } from '@/context/DataFreshnessContext';
 import { formatRelativeTime } from '@/lib/format-relative-time';
@@ -43,7 +43,7 @@ function formatLocalTime(dateString: string, timeZone: string): string {
   }).format(new Date(dateString));
 }
 
-export function DataFreshnessBadge({
+export const DataFreshnessBadge = memo(function DataFreshnessBadge({
   page,
   className = '',
   variant = 'both',
@@ -313,4 +313,4 @@ export function DataFreshnessBadge({
       )}
     </div>
   );
-}
+});

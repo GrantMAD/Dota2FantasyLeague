@@ -1,71 +1,42 @@
-'use client';
-
-import React, { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, HelpCircle, BookOpen, ShieldCheck, Mail, Sparkles, ExternalLink, Bug } from 'lucide-react';
+import { HelpCircle, BookOpen, ShieldCheck, Mail, Sparkles, ExternalLink, Bug } from 'lucide-react';
 import { LearningResourcesNav } from '@/components/LearningResourcesNav';
+import { FAQAccordion } from './FAQAccordion';
 
-const FAQItem = ({ question, answer }: { question: string; answer: React.ReactNode }) => {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xs transition-all duration-200 hover:border-amber-500/30">
-      <button
-        type="button"
-        className="w-full flex items-center justify-between p-4.5 text-left focus:outline-hidden transition-colors rounded-xl"
-        onClick={() => setIsOpen(!isOpen)}
-        aria-expanded={isOpen}
-      >
-        <span className="font-semibold text-[var(--text-primary)] text-sm sm:text-base pr-4">{question}</span>
-        <ChevronDown
-          className={`h-5 w-5 shrink-0 text-amber-500 transition-transform duration-300 ease-in-out ${
-            isOpen ? 'rotate-180 text-amber-400' : 'text-[var(--text-muted)]'
-          }`}
-        />
-      </button>
-      {isOpen && (
-        <div className="px-4.5 pb-4.5 pt-1 border-t border-[var(--border)] bg-[var(--surface-raised)]/40 rounded-b-xl text-[var(--text-secondary)] text-sm leading-relaxed">
-          {answer}
-        </div>
-      )}
-    </div>
-  );
-};
+const faqs = [
+  {
+    question: 'How do I join a league?',
+    answer:
+      'Navigate to the Leagues page from the sidebar. You can browse public leagues or join a private league by entering the invite code provided by the league creator.',
+  },
+  {
+    question: "Why didn't my player score any points?",
+    answer:
+      'Players only score points for eligible matches within a gameweek. Make sure the player actually played an official match. If they were benched in real life, your bench substitute will automatically replace them if they match role requirements and played during the gameweek.',
+  },
+  {
+    question: 'What happens if there is a tie in head-to-head?',
+    answer:
+      'In a head-to-head league, if both participants score the exact same amount of fantasy points, the match ends in a draw and both participants receive 1 league point.',
+  },
+  {
+    question: 'Can a player have multiple roles?',
+    answer:
+      'Some players may be eligible for multiple roles (e.g., Mid and Carry). You can play them in any of their eligible positions according to their profile card.',
+  },
+  {
+    question: 'When are points calculated?',
+    answer:
+      'Fantasy points are calculated shortly after a professional match concludes. However, league standings and global rankings are updated when the Gameweek is fully closed and locked.',
+  },
+  {
+    question: 'How does the auto-bench substitution choose a replacement?',
+    answer:
+      'Substitutions check Bench 1, then Bench 2, then Bench 3. The substitute must match the exact position of the absent starter (e.g. Carry for Carry, Hard Support for Hard Support) and must have played at least one match in that gameweek.',
+  },
+];
 
 export default function HelpPage() {
-  const faqs = [
-    {
-      question: 'How do I join a league?',
-      answer:
-        'Navigate to the Leagues page from the sidebar. You can browse public leagues or join a private league by entering the invite code provided by the league creator.',
-    },
-    {
-      question: "Why didn't my player score any points?",
-      answer:
-        'Players only score points for eligible matches within a gameweek. Make sure the player actually played an official match. If they were benched in real life, your bench substitute will automatically replace them if they match role requirements and played during the gameweek.',
-    },
-    {
-      question: 'What happens if there is a tie in head-to-head?',
-      answer:
-        'In a head-to-head league, if both participants score the exact same amount of fantasy points, the match ends in a draw and both participants receive 1 league point.',
-    },
-    {
-      question: 'Can a player have multiple roles?',
-      answer:
-        'Some players may be eligible for multiple roles (e.g., Mid and Carry). You can play them in any of their eligible positions according to their profile card.',
-    },
-    {
-      question: 'When are points calculated?',
-      answer:
-        'Fantasy points are calculated shortly after a professional match concludes. However, league standings and global rankings are updated when the Gameweek is fully closed and locked.',
-    },
-    {
-      question: 'How does the auto-bench substitution choose a replacement?',
-      answer:
-        'Substitutions check Bench 1, then Bench 2, then Bench 3. The substitute must match the exact position of the absent starter (e.g. Carry for Carry, Hard Support for Hard Support) and must have played at least one match in that gameweek.',
-    },
-  ];
-
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
       {/* Hero Header */}
@@ -109,11 +80,7 @@ export default function HelpPage() {
             <span className="text-xs font-semibold text-[var(--text-muted)]">{faqs.length} Questions</span>
           </div>
 
-          <div className="space-y-3">
-            {faqs.map((faq, i) => (
-              <FAQItem key={i} question={faq.question} answer={faq.answer} />
-            ))}
-          </div>
+          <FAQAccordion items={faqs} />
         </div>
 
         {/* Right column: Guides & Support Cards */}

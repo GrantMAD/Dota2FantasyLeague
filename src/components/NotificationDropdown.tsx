@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { memo, useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { Bell, Check, CheckCheck, X } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
-import { useHeaderData } from '@/context/HeaderDataContext';
 import type { HeaderNotification } from './header-types';
 import { notificationHref } from './notification-href';
 
@@ -12,22 +11,27 @@ function refreshDashboardWhatsNew() {
   window.dispatchEvent(new Event('fantasy:whats-new-refresh'));
 }
 
-export function NotificationDropdown({
-  isOpen,
-  onToggle,
-  onClose,
-}: {
+interface NotificationDropdownProps {
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
-}) {
-  const {
-    notifications,
-    unreadCount,
-    markNotificationRead,
-    markAllNotificationsRead,
-    dismissNotification,
-  } = useHeaderData();
+  notifications: HeaderNotification[];
+  unreadCount: number;
+  markNotificationRead: (id: number) => void;
+  markAllNotificationsRead: () => void;
+  dismissNotification: (id: number) => void;
+}
+
+export const NotificationDropdown = memo(function NotificationDropdown({
+  isOpen,
+  onToggle,
+  onClose,
+  notifications,
+  unreadCount,
+  markNotificationRead,
+  markAllNotificationsRead,
+  dismissNotification,
+}: NotificationDropdownProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
   const [bellRinging, setBellRinging] = useState(false);
@@ -44,13 +48,11 @@ export function NotificationDropdown({
   }, [unreadCount]);
 
   useEffect(() => {
-    const initialUpdate = window.setTimeout(() => setCurrentTime(Date.now()), 0);
+    if (!isOpen) return;
+    setCurrentTime(Date.now());
     const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000);
-    return () => {
-      window.clearTimeout(initialUpdate);
-      window.clearInterval(interval);
-    };
-  }, []);
+    return () => window.clearInterval(interval);
+  }, [isOpen]);
 
   const handleNotificationClick = async (notification: HeaderNotification) => {
     onClose();
@@ -219,4 +221,4 @@ export function NotificationDropdown({
       )}
     </div>
   );
-}
+});

@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeftRight, Clock, Crown, Lock, Wallet } from 'lucide-react';
 import type { QuickStats } from './header-types';
 
-export function QuickStatsBar({
+export const QuickStatsBar = memo(function QuickStatsBar({
   quickStats,
   isPremium = false,
 }: {
@@ -15,13 +15,11 @@ export function QuickStatsBar({
   const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => {
-    const initialUpdate = window.setTimeout(() => setCurrentTime(Date.now()), 0);
+    if (!quickStats?.gameweek?.deadline) return;
+    setCurrentTime(Date.now());
     const interval = window.setInterval(() => setCurrentTime(Date.now()), 60_000);
-    return () => {
-      window.clearTimeout(initialUpdate);
-      window.clearInterval(interval);
-    };
-  }, []);
+    return () => window.clearInterval(interval);
+  }, [quickStats?.gameweek?.deadline]);
 
   const gw = quickStats?.gameweek;
   let isDeadlinePassed = false;
@@ -131,4 +129,4 @@ export function QuickStatsBar({
       )}
     </div>
   );
-}
+});

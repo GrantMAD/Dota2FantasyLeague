@@ -121,7 +121,20 @@ export const Header = memo(function Header() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
 
-  const { profile, quickStats } = useHeaderData();
+  const {
+    profile,
+    quickStats,
+    notifications,
+    unreadCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    dismissNotification,
+  } = useHeaderData();
+  const toggleNotificationMenu = useCallback(() => {
+    setNotificationMenuOpen((isOpen) => !isOpen);
+    setUserMenuOpen(false);
+  }, []);
+  const closeNotificationMenu = useCallback(() => setNotificationMenuOpen(false), []);
 
   // Cycling search placeholder hints
   const searchPlaceholders = [
@@ -362,11 +375,13 @@ export const Header = memo(function Header() {
               {/* Notifications */}
               <NotificationDropdown
                 isOpen={notificationMenuOpen}
-                onToggle={() => {
-                  setNotificationMenuOpen(!notificationMenuOpen);
-                  setUserMenuOpen(false);
-                }}
-                onClose={() => setNotificationMenuOpen(false)}
+                onToggle={toggleNotificationMenu}
+                onClose={closeNotificationMenu}
+                notifications={notifications}
+                unreadCount={unreadCount}
+                markNotificationRead={markNotificationRead}
+                markAllNotificationsRead={markAllNotificationsRead}
+                dismissNotification={dismissNotification}
               />
 
               {/* User Avatar Menu */}
