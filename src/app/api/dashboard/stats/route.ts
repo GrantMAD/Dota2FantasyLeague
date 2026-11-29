@@ -8,6 +8,7 @@ import { selectDashboardGameweek } from '@/lib/dashboard/gameweek-selection';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { fetchLeagueRankMovements } from '@/lib/dashboard-league-rank-movements';
 import { fetchDashboardStatTrends } from '@/lib/dashboard-stat-trends';
+import { fetchHasCompleteSeasonLineup } from '@/lib/dashboard-onboarding';
 
 const PRIVATE_CACHE_HEADERS = { 'Cache-Control': 'private, no-store' };
 
@@ -115,6 +116,7 @@ async function getHandler(request: NextRequest) {
         ownedPlayerCount: 0,
         captain: null,
         viceCaptain: null,
+        hasCompleteLineup: false,
         leagueStandings: leagues,
       };
       const emptyResponse = NextResponse.json(emptyData, { headers: PRIVATE_CACHE_HEADERS });
@@ -125,7 +127,7 @@ async function getHandler(request: NextRequest) {
     const freeTransfers = fantasySeason.free_transfers ?? 2;
 
     // Phase 2: Parallel squad info and lineup query
-    const [squadRes, squadCountRes, lineupRes] = await Promise.all([
+    const [squadRes, squadCountRes, lineupRes, hasCompleteSeasonLineup] = await Promise.all([
       supabase
         .from('fantasy_squads')
         .select('id, name, fantasy_squad_members(player_id, removed_date)')
@@ -143,6 +145,7 @@ async function getHandler(request: NextRequest) {
             .eq('gameweek_id', gameweek.id)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      fetchHasCompleteSeasonLineup(supabase, fantasySeason.id),
     ]);
 
     const squad = squadRes.data;
@@ -404,6 +407,8 @@ async function getHandler(request: NextRequest) {
       captain,
       viceCaptain,
       starters,
+      hasCompleteLineup:
+        hasCompleteSeasonLineup || (starters.length === 5 && Boolean(captain)),
       leagueStandings: leagues || [],
     };
     const response = NextResponse.json(dashboardData, { headers: PRIVATE_CACHE_HEADERS });

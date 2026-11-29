@@ -169,3 +169,42 @@ describe('DashboardTransferredOutBanner', () => {
     expect(markup).toBe('');
   });
 });
+
+describe('DashboardOnboardingChecklist', () => {
+  it('stays hidden when a season-wide complete lineup exists even if the active gameweek shows 4 starters', async () => {
+    (globalThis as typeof globalThis & { React: typeof React }).React = React;
+    const { DashboardOnboardingChecklist } = await import('./DashboardOnboardingChecklist');
+    const { resolveDashboardHasCompleteLineup } = await import('@/lib/dashboard-onboarding');
+
+    const hasCompleteLineup = resolveDashboardHasCompleteLineup(4, true, true);
+    const markup = renderToStaticMarkup(
+      React.createElement(DashboardOnboardingChecklist, {
+        hasSquad: true,
+        ownedPlayerCount: 8,
+        hasCompleteLineup,
+        hasLeague: true,
+      }),
+    );
+
+    expect(markup).toBe('');
+  });
+
+  it('renders the checklist when no complete lineup exists yet', async () => {
+    (globalThis as typeof globalThis & { React: typeof React }).React = React;
+    const { DashboardOnboardingChecklist } = await import('./DashboardOnboardingChecklist');
+    const { resolveDashboardHasCompleteLineup } = await import('@/lib/dashboard-onboarding');
+
+    const hasCompleteLineup = resolveDashboardHasCompleteLineup(4, true, false);
+    const markup = renderToStaticMarkup(
+      React.createElement(DashboardOnboardingChecklist, {
+        hasSquad: true,
+        ownedPlayerCount: 8,
+        hasCompleteLineup,
+        hasLeague: true,
+      }),
+    );
+
+    expect(markup).toContain('Getting started');
+    expect(markup).toContain('Set five starters and a captain');
+  });
+});

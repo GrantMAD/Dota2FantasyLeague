@@ -40,6 +40,7 @@ import {
   formatGameweekPointsDelta,
   formatGameweekRankMovement,
 } from '@/lib/dashboard-stat-trends';
+import { resolveDashboardHasCompleteLineup } from '@/lib/dashboard-onboarding';
 import { DataFreshnessBadge } from '@/components/DataFreshnessBadge';
 import type { MatchData } from '@/app/(dashboard)/matches/components/MatchCard';
 
@@ -456,7 +457,11 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
           <DashboardOnboardingChecklist
             hasSquad={dashboardData.activeSquadCount > 0}
             ownedPlayerCount={dashboardData.ownedPlayerCount}
-            hasCompleteLineup={(dashboardData.starters?.length ?? 0) === 5 && Boolean(dashboardData.captain)}
+            hasCompleteLineup={resolveDashboardHasCompleteLineup(
+              dashboardData.starters?.length ?? 0,
+              Boolean(dashboardData.captain),
+              dashboardData.hasCompleteLineup,
+            )}
             hasLeague={dashboardData.leagueStandings.length > 0}
           />
         ) : null}

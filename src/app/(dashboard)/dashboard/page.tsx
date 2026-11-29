@@ -8,6 +8,7 @@ import { fetchGameweekTournaments, isGameweekEndingSoon } from '@/lib/dashboard/
 import { selectDashboardGameweek } from '@/lib/dashboard/gameweek-selection';
 import { fetchLeagueRankMovements } from '@/lib/dashboard-league-rank-movements';
 import { fetchDashboardStatTrends } from '@/lib/dashboard-stat-trends';
+import { fetchHasCompleteSeasonLineup } from '@/lib/dashboard-onboarding';
 import type { DashboardData } from '@/types/fantasy';
 import type { WhatsNewData, WhatsNewUpdate } from './components/DashboardWhatsNew';
 import { DashboardClient } from './components/DashboardClient';
@@ -152,6 +153,7 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
         ownedPlayerCount: 0,
         captain: null,
         viceCaptain: null,
+        hasCompleteLineup: false,
         leagueStandings: leagues,
       };
     }
@@ -159,7 +161,7 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
     const freeTransfers = fantasySeason.free_transfers ?? 2;
 
     // Phase 2: Squad + lineup
-    const [squadRes, squadCountRes, lineupRes] = await Promise.all([
+    const [squadRes, squadCountRes, lineupRes, hasCompleteSeasonLineup] = await Promise.all([
       supabase
         .from('fantasy_squads')
         .select('id, name, fantasy_squad_members(player_id, removed_date)')
@@ -177,6 +179,7 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
             .eq('gameweek_id', gameweek.id)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      fetchHasCompleteSeasonLineup(supabase, fantasySeason.id),
     ]);
 
     const squad = squadRes.data;
@@ -413,6 +416,8 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
       captain,
       viceCaptain,
       starters: starterObjects,
+      hasCompleteLineup:
+        hasCompleteSeasonLineup || (starterObjects.length === 5 && Boolean(captain)),
       leagueStandings: leagues,
     };
   } catch (err) {

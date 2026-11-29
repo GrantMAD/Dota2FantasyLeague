@@ -18,6 +18,12 @@ import {
   type PushNotificationCandidate,
 } from '@/lib/push-notifications';
 import { getTeamsSafeToDelete } from './team-purge-safety';
+import {
+  buildPurgeLineupSlotPatch,
+  PURGE_LINEUP_SLOT_COLUMNS,
+  type PurgeGameweekWindow,
+  type PurgeLineupRow,
+} from './purge-lineup-cleanup';
 
 export interface PurgeResult {
   playersDeleted: number;
@@ -51,12 +57,6 @@ interface SquadMemberRow {
     fantasy_season_id: number;
     fantasy_seasons: { user_id: string | null; budget: number | null } | { user_id: string | null; budget: number | null }[] | null;
   }[] | null;
-}
-
-interface LineupRow {
-  id: number;
-  locked: boolean;
-  [column: string]: unknown;
 }
 
 interface PlayerPerformanceRow {
@@ -255,49 +255,11 @@ export async function purgeInactiveData(): Promise<PurgeResult> {
       }
 
       // -----------------------------------------------------------
-      // STEP 3B: Lineup Slot Cleanup in fantasy_lineups
-      // Null out only the specific slots occupied by purged players.
-      // Starter columns are now nullable, so we preserve all other
-      // valid starters (e.g. DM, Boxi, Dukalis remain intact while
-      // only the purged player's slot becomes null/empty).
-      // -----------------------------------------------------------
-      try {
-        const allSlotCols = ['carry_id', 'mid_id', 'offlane_id', 'support_id', 'hard_support_id', 'bench_1_id', 'bench_2_id', 'bench_3_id', 'captain_player_id', 'vice_captain_player_id'];
-        const orConditions = allSlotCols.map(col => `${col}.in.(${candidateIds.join(',')})`).join(',');
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: affectedLineups } = await (supabase.from('fantasy_lineups') as any)
-          .select(`id, locked, ${allSlotCols.join(', ')}`)
-          .or(orConditions);
-
-        for (const lineup of (affectedLineups ?? []) as LineupRow[]) {
-          if (lineup.locked) continue; // Never touch locked/historical lineups
-
-          // Build a patch that only nulls the specific slots referencing a purged player
-          const patch: Record<string, null> = {};
-          for (const col of allSlotCols) {
-            const slotPlayerId = lineup[col];
-            if (typeof slotPlayerId === 'number' && candidateIds.includes(slotPlayerId)) {
-              patch[col] = null;
-            }
-          }
-
-          if (Object.keys(patch).length > 0) {
-            await supabase
-              .from('fantasy_lineups')
-              .update(patch)
-              .eq('id', lineup.id);
-          }
-        }
-      } catch (lineupErr) {
-        console.warn('[purgeInactiveData] Error cleaning lineup slots:', lineupErr);
-      }
-
-      // -----------------------------------------------------------
-      // STEP 4: Safe Deletion vs Historical Preservation
+      // STEP 4A: Classify Historical vs Safe-to-Delete Players
       // Players with match performances must keep their DB record
       // to preserve historical stats; players without match performances
-      // are permanently hard-deleted.
+      // are permanently hard-deleted. We compute this before lineup cleanup
+      // so preserved players stay intact in active/past-deadline lineups.
       // -----------------------------------------------------------
       // Supabase has a default 1000-row response cap. With 94 players × many
       // matches each the query could be silently truncated, causing players with
@@ -314,6 +276,68 @@ export async function purgeInactiveData(): Promise<PurgeResult> {
       );
 
       const safeToDeleteIds = candidateIds.filter((id) => !protectedIds.has(id));
+      const candidateIdSet = new Set(candidateIds);
+      const safeToDeleteIdSet = new Set(safeToDeleteIds);
+
+      // -----------------------------------------------------------
+      // STEP 3B: Lineup Slot Cleanup in fantasy_lineups
+      // Clear purged/inactive players from pre-deadline editable lineups.
+      // Past-deadline, active, and closed lineups keep preserved players
+      // intact so active Starting Five displays and history do not lose
+      // starters when a player goes inactive mid-gameweek.
+      // -----------------------------------------------------------
+      try {
+        const orConditions = PURGE_LINEUP_SLOT_COLUMNS.map(col => `${col}.in.(${candidateIds.join(',')})`).join(',');
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: affectedLineups } = await (supabase.from('fantasy_lineups') as any)
+          .select(`id, locked, gameweek_id, ${PURGE_LINEUP_SLOT_COLUMNS.join(', ')}`)
+          .or(orConditions);
+
+        const lineupRows = (affectedLineups ?? []) as PurgeLineupRow[];
+        const gameweekIds = [...new Set(
+          lineupRows
+            .map((lineup) => lineup.gameweek_id)
+            .filter((id): id is number => typeof id === 'number' && Number.isInteger(id))
+        )];
+        const gameweekMap = new Map<number, PurgeGameweekWindow>();
+        if (gameweekIds.length > 0) {
+          const { data: gameweekRows } = await supabase
+            .from('gameweeks')
+            .select('id, status, deadline')
+            .in('id', gameweekIds);
+          for (const gw of (gameweekRows ?? []) as PurgeGameweekWindow[]) {
+            gameweekMap.set(gw.id, gw);
+          }
+        }
+
+        const nowMs = Date.now();
+        for (const lineup of lineupRows) {
+          const gameweek = typeof lineup.gameweek_id === 'number'
+            ? gameweekMap.get(lineup.gameweek_id)
+            : undefined;
+          const patch = buildPurgeLineupSlotPatch(
+            lineup,
+            gameweek,
+            candidateIdSet,
+            safeToDeleteIdSet,
+            nowMs,
+          );
+
+          if (patch) {
+            await supabase
+              .from('fantasy_lineups')
+              .update(patch)
+              .eq('id', lineup.id);
+          }
+        }
+      } catch (lineupErr) {
+        console.warn('[purgeInactiveData] Error cleaning lineup slots:', lineupErr);
+      }
+
+      // -----------------------------------------------------------
+      // STEP 4B: Permanently Delete Unreferenced Players
+      // -----------------------------------------------------------
 
       if (safeToDeleteIds.length > 0) {
         const chunkSize = 100;
