@@ -1,12 +1,27 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 interface ParsedNumber {
   prefix: string;
   value: number;
   decimals: number;
   suffix: string;
+}
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribeToReducedMotion(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined;
+
+  const mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY);
+  mediaQuery.addEventListener('change', onChange);
+  return () => mediaQuery.removeEventListener('change', onChange);
+}
+
+function getReducedMotionPreference(): boolean {
+  return typeof window.matchMedia === 'function'
+    && window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
 export function parseFormattedNumber(input: string | number): ParsedNumber | null {
@@ -49,6 +64,11 @@ export function parseFormattedNumber(input: string | number): ParsedNumber | nul
 
 export function useCountUp(target: string | number, duration = 1600): string | number {
   const parsed = useMemo(() => parseFormattedNumber(target), [target]);
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeToReducedMotion,
+    getReducedMotionPreference,
+    () => false,
+  );
 
   const [animatedValue, setAnimatedValue] = useState<string | number>(() => {
     if (!parsed) return target;
@@ -58,15 +78,7 @@ export function useCountUp(target: string | number, duration = 1600): string | n
 
   useEffect(() => {
     // If non-numeric, no animation loop needed
-    if (!parsed) {
-      return;
-    }
-
-    // Respect prefers-reduced-motion
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    ) {
+    if (!parsed || prefersReducedMotion) {
       return;
     }
 
@@ -104,17 +116,11 @@ export function useCountUp(target: string | number, duration = 1600): string | n
         cancelAnimationFrame(animationFrameId);
       }
     };
-  }, [target, duration, parsed]);
+  }, [target, duration, parsed, prefersReducedMotion]);
 
-  // If non-numeric or reduced motion, directly return the target value without waiting for state
+  // Keep the initial value consistent through hydration; reduced motion swaps to the target after hydration.
   if (!parsed) return target;
-  if (
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-  ) {
-    return target;
-  }
-
+  if (prefersReducedMotion) return target;
   return animatedValue;
 }
 

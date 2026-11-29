@@ -419,7 +419,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
   }
 
   const formatUtcDate = (date: string) =>
-    new Intl.DateTimeFormat('en', {
+    new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',

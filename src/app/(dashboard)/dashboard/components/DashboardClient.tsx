@@ -863,7 +863,7 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
                           Rank {l.rank || '-'}
                         </span>
                         <span className="block text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                          {Number(l.points ?? 0).toLocaleString()} pts
+                          {Number(l.points ?? 0).toLocaleString('en-US')} pts
                         </span>
                         {l.rankMovement != null ? (
                           <span

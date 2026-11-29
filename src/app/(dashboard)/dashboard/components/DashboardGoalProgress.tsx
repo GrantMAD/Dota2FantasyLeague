@@ -338,14 +338,14 @@ export function DashboardGoalProgress({
                           {globalRank !== null ? `#${globalRank}` : 'Unranked'}
                         </span>
                         <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-                          / Target: Top {targetRank.toLocaleString()}
+                          / Target: Top {targetRank.toLocaleString('en-US')}
                         </span>
                       </div>
                       <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
                         {globalRank !== null
                           ? globalRank <= targetRank
                             ? '🏆 Inside Target Range!'
-                            : `${(globalRank - targetRank).toLocaleString()} spots to go`
+                            : `${(globalRank - targetRank).toLocaleString('en-US')} spots to go`
                           : 'Rank pending'}
                       </span>
                     </div>

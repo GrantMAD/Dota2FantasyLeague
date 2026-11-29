@@ -1,4 +1,30 @@
-import { parseFormattedNumber } from './useCountUp';
+import { parseFormattedNumber, useCountUp } from './useCountUp';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+describe('useCountUp hydration', () => {
+  it('keeps the initial server-rendered value stable when reduced motion is enabled', () => {
+    const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { matchMedia: () => ({ matches: true }) },
+    });
+
+    try {
+      function CountUpProbe() {
+        return React.createElement('span', null, useCountUp(4271));
+      }
+
+      expect(renderToStaticMarkup(React.createElement(CountUpProbe))).toBe('<span>0</span>');
+    } finally {
+      if (originalWindowDescriptor) {
+        Object.defineProperty(globalThis, 'window', originalWindowDescriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, 'window');
+      }
+    }
+  });
+});
 
 describe('parseFormattedNumber', () => {
   it('correctly parses plain numbers', () => {
