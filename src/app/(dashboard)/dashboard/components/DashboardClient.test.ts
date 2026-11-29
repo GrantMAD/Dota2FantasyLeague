@@ -31,6 +31,18 @@ describe('DashboardGreeting', () => {
   });
 });
 
+describe('DashboardLocalDeadline', () => {
+  it('renders a stable UTC deadline before client hydration', async () => {
+    (globalThis as typeof globalThis & { React: typeof React }).React = React;
+    const { DashboardLocalDeadline } = await import('./DashboardLocalDeadline');
+    const markup = renderToStaticMarkup(
+      React.createElement(DashboardLocalDeadline, { deadline: '2026-10-06T12:00:00Z' }),
+    );
+
+    expect(markup).toBe('Oct 6, 12:00 PM UTC');
+  });
+});
+
 describe('DashboardErrorAlert', () => {
   it('announces dashboard load failures and exposes an accessible retry action', async () => {
     (globalThis as typeof globalThis & { React: typeof React }).React = React;

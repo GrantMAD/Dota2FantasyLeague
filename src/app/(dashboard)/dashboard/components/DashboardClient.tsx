@@ -36,6 +36,7 @@ import { DashboardGreeting } from './DashboardGreeting';
 import { DashboardErrorAlert } from './DashboardErrorAlert';
 import { DashboardLineupProgress } from './DashboardLineupProgress';
 import { DashboardCaptainGuide } from './DashboardCaptainGuide';
+import { DashboardLocalDeadline } from './DashboardLocalDeadline';
 import {
   formatGameweekPointsDelta,
   formatGameweekRankMovement,
@@ -732,13 +733,7 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Deadline</p>
                     <p className="text-sm font-semibold" style={{ color: 'var(--accent-primary)' }}>
                       {dashboardData?.gameweek?.deadline
-                        ? new Intl.DateTimeFormat('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: 'numeric',
-                            minute: '2-digit',
-                            timeZoneName: 'short',
-                          }).format(new Date(dashboardData.gameweek.deadline))
+                        ? <DashboardLocalDeadline deadline={dashboardData.gameweek.deadline} />
                         : 'Not Set'}
                     </p>
                   </div>
