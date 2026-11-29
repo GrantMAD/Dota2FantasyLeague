@@ -28,6 +28,7 @@ import {
 import { ThemeToggle } from './theme/ThemeToggle';
 import { BrandLogo } from './BrandLogo';
 import { useHeaderData } from '@/context/HeaderDataContext';
+import { useStoredBooleanFlag } from '@/hooks/useStoredBooleanFlag';
 
 type NavigationLink = {
   href: string;
@@ -252,14 +253,7 @@ export function DashboardNavigation({
   quickStats?: unknown;
 }) {
   const { profile, quickStats } = useHeaderData();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem('sidebar-collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useStoredBooleanFlag('sidebar-collapsed');
   const [now, setNow] = useState(0);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const touchStartXRef = useRef(0);
@@ -270,11 +264,6 @@ export function DashboardNavigation({
 
   useEffect(() => {
     document.documentElement.dataset.sidebarCollapsed = String(sidebarCollapsed);
-    try {
-      window.localStorage.setItem('sidebar-collapsed', String(sidebarCollapsed));
-    } catch {
-      // Ignore storage access errors
-    }
   }, [sidebarCollapsed]);
 
   useEffect(() => {

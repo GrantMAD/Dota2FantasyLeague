@@ -1,12 +1,10 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useClientTimeZone } from '@/hooks/useClientTimeZone';
 
 interface DashboardLocalDeadlineProps {
   deadline: string;
 }
-
-const subscribeToNoChanges = () => () => undefined;
 
 function formatDeadline(deadline: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', {
@@ -20,14 +18,7 @@ function formatDeadline(deadline: string, timeZone: string): string {
 }
 
 export function DashboardLocalDeadline({ deadline }: DashboardLocalDeadlineProps) {
-  const displayedDeadline = useSyncExternalStore(
-    subscribeToNoChanges,
-    () => {
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-      return formatDeadline(deadline, timeZone);
-    },
-    () => formatDeadline(deadline, 'UTC'),
-  );
+  const timeZone = useClientTimeZone();
 
-  return <>{displayedDeadline}</>;
+  return <>{formatDeadline(deadline, timeZone)}</>;
 }

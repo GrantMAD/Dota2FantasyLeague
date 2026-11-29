@@ -599,9 +599,9 @@ export default function RulesPage() {
                     <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].gpm}</td>
                     <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].xpm}</td>
                     <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].lastHitsPerMinute}</td>
-                    <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].heroDamage.toLocaleString()}</td>
-                    <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].towerDamage.toLocaleString()}</td>
-                    <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].healing.toLocaleString()}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].heroDamage.toLocaleString('en-US')}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].towerDamage.toLocaleString('en-US')}</td>
+                    <td className="px-3 py-3 text-[var(--text-secondary)]">{roleBenchmarks[role].healing.toLocaleString('en-US')}</td>
                   </tr>
                 ))}
               </tbody>

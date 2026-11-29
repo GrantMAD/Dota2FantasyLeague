@@ -13,7 +13,7 @@ function StatCard({ value, label, suffix = '', valueClassName = 'text-amber-500'
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-700/60 bg-slate-800/20 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.18)]">
       <p className={`mb-2 text-4xl font-bold md:text-5xl ${valueClassName}`}>
-        {value.toLocaleString()}
+        {value.toLocaleString('en-US')}
         {suffix}
       </p>
       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">{label}</p>

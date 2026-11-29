@@ -184,7 +184,7 @@ export default async function Home() {
 
                 <p className="animate-fade-up-delay-2 mb-10 max-w-xl text-lg leading-relaxed text-slate-400 md:text-xl">
                   Build your ultimate Dota 2 fantasy squad from{' '}
-                  <span className="font-semibold text-amber-400">{playerCount.toLocaleString()}+ pro players</span>,
+                  <span className="font-semibold text-amber-400">{playerCount.toLocaleString('en-US')}+ pro players</span>,
                   set your lineup before the deadline, and battle managers worldwide for glory.
                 </p>
 

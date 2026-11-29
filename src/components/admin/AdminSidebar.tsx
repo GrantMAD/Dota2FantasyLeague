@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useStoredBooleanFlag } from '@/hooks/useStoredBooleanFlag';
 import {
   Activity,
   AlertCircle,
@@ -153,27 +154,12 @@ function AdminNavigation({ collapsed, onNavigate }: { collapsed: boolean; onNavi
 }
 
 export default function AdminSidebar() {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem('admin-sidebar-collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useStoredBooleanFlag('admin-sidebar-collapsed');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
   function toggleCollapsed() {
-    setSidebarCollapsed((current) => {
-      const next = !current;
-      try {
-        window.localStorage.setItem('admin-sidebar-collapsed', String(next));
-      } catch {
-        // Keep the control functional when storage is unavailable.
-      }
-      return next;
-    });
+    setSidebarCollapsed((current) => !current);
   }
 
   return (

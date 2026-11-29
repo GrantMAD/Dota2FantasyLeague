@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { Star, ChevronRight } from 'lucide-react';
 import { TeamLogo } from './TeamLogo';
-import { formatTeamName, type MatchData } from './MatchCard';
+import { formatMatchDateTime, formatTeamName, type MatchData } from './MatchCard';
 import type { MatchSquadPlayer } from '@/lib/match-squad-tracking';
 import { getCompletedGamesAwaitingPlayerStats, getEffectiveBestOf, summarizeMatchSeries } from '@/lib/match-series';
+import { useClientTimeZone } from '@/hooks/useClientTimeZone';
 
 interface MatchRowProps {
   match: MatchData;
@@ -97,14 +98,8 @@ export function MatchRow({
       games.at(-1) ??
       match;
 
-  const formattedDate = new Date(displayGame.scheduled_at).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-  const formattedTime = new Date(displayGame.scheduled_at).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const timeZone = useClientTimeZone();
+  const { formattedDate, formattedTime } = formatMatchDateTime(displayGame.scheduled_at, timeZone);
 
   // ── Status column config ────────────────────────────────────────────────────
   const statusBg = isLive

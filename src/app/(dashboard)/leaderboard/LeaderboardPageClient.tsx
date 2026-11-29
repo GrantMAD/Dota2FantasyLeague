@@ -562,7 +562,7 @@ export default function LeaderboardPageClient({ initialData }: LeaderboardPagePr
                     {/* Points — right-aligned */}
                     <div className="shrink-0 text-right">
                       <p className="font-mono text-base font-black" style={{ color: accent }}>
-                        {entry.total_points.toLocaleString()}
+                        {entry.total_points.toLocaleString('en-US')}
                         <span className="ml-0.5 text-[10px] font-semibold">pts</span>
                       </p>
                       <p className="text-[10px] text-[var(--text-muted)]">
@@ -603,12 +603,12 @@ export default function LeaderboardPageClient({ initialData }: LeaderboardPagePr
               </div>
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Total points</p>
-                <p className="mt-1 font-mono text-lg font-bold text-amber-600 dark:text-amber-400">{currentUserEntry.total_points.toLocaleString()}</p>
+                <p className="mt-1 font-mono text-lg font-bold text-amber-600 dark:text-amber-400">{currentUserEntry.total_points.toLocaleString('en-US')}</p>
               </div>
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Gap to next rank</p>
                 <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)]">
-                  {pointsToNextRank === null ? currentUserEntry.rank === 1 ? 'Top rank' : '—' : `${pointsToNextRank.toLocaleString()} pts`}
+                  {pointsToNextRank === null ? currentUserEntry.rank === 1 ? 'Top rank' : '—' : `${pointsToNextRank.toLocaleString('en-US')} pts`}
                 </p>
               </div>
               <button

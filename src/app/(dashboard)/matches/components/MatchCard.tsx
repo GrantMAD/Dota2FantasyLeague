@@ -5,6 +5,27 @@ import { Star, ChevronRight } from 'lucide-react';
 import { TeamLogo } from './TeamLogo';
 import type { MatchSquadPlayer } from '@/lib/match-squad-tracking';
 import { getCompletedGamesAwaitingPlayerStats, getEffectiveBestOf, summarizeMatchSeries } from '@/lib/match-series';
+import { useClientTimeZone } from '@/hooks/useClientTimeZone';
+
+/** Format scheduled match date and time deterministically for SSR, then localize after hydration. */
+export function formatMatchDateTime(scheduledAt: string, timeZone: string): {
+  formattedDate: string;
+  formattedTime: string;
+} {
+  const date = new Date(scheduledAt);
+  return {
+    formattedDate: date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone,
+    }),
+    formattedTime: date.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone,
+    }),
+  };
+}
 
 export interface MatchData {
   id: number;
@@ -151,14 +172,8 @@ export function MatchCard({
       games.at(-1) ??
       match;
 
-  const formattedDate = new Date(displayGame.scheduled_at).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
-  const formattedTime = new Date(displayGame.scheduled_at).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const timeZone = useClientTimeZone();
+  const { formattedDate, formattedTime } = formatMatchDateTime(displayGame.scheduled_at, timeZone);
 
   // ── Card border + accent line colour by state ──────────────────────────────
   const cardBorder = hasSquad
