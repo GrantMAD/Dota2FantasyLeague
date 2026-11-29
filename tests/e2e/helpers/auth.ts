@@ -78,3 +78,90 @@ export async function installMockSignIn(page: Page) {
     });
   });
 }
+
+export async function installManagerShellMocks(page: Page, options: {
+  role?: 'user' | 'admin';
+  notifications?: Array<{
+    id: number;
+    type: string;
+    title: string;
+    message: string;
+    is_read: boolean;
+    created_at: string;
+    metadata?: Record<string, unknown> | null;
+  }>;
+} = {}) {
+  const role = options.role ?? 'user';
+  const notifications = options.notifications ?? [];
+
+  await page.route('**/api/user/profile', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        profile: {
+          id: e2eManager.id,
+          username: 'e2e-manager',
+          display_name: 'E2E Manager',
+          avatar_url: null,
+          role,
+          is_premium: false,
+          subscription_tier: 'free',
+          theme_preference: 'dark',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+      }),
+    });
+  });
+
+  await page.route('**/api/user/quick-stats', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        bankBalance: 57,
+        freeTransfers: 2,
+        globalRank: 1,
+        totalPoints: 4271.05,
+        gameweek: {
+          gameweek_number: 7,
+          deadline: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString(),
+          status: 'active',
+        },
+      }),
+    });
+  });
+
+  await page.route(/\/api\/notifications(?:\?.*)?$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        notifications,
+        unreadCount: notifications.filter((notification) => !notification.is_read).length,
+        nextCursor: null,
+      }),
+    });
+  });
+
+  await page.route('**/api/data/freshness/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        lastUpdated: new Date().toISOString(),
+        freshness: 'fresh',
+      }),
+    });
+  });
+
+  await page.route('**/api/matches?*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ matches: [], pagination: { page: 1, limit: 100, total: 0, totalPages: 1 } }),
+    });
+  });
+}
