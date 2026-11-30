@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/auth-utils';
 import { getJobs } from '@/lib/jobs/scheduler';
 import { buildDurableJobHealth, type DurableJobRun } from '@/lib/jobs/durable-job-health';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -18,7 +18,7 @@ interface JobRunRow {
 async function getHandler(request: NextRequest) {
   try {
     await verifyAdminAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const jobs = getJobs();
     const [recentResult, latestResults] = await Promise.all([
       supabase.from('job_execution_log')

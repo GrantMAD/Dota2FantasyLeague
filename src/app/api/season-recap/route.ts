@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { SEASON_RECAP_CARD_THEMES } from '@/lib/season-recap';
 import { renderSeasonRecapPng } from '@/lib/season-recap-png';
@@ -79,7 +79,7 @@ function countTransferMoves(value: unknown): number {
 async function getHandler(request: NextRequest) {
   try {
     const { userId } = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const pngRequested = request.nextUrl.searchParams.get('format') === 'png';
     const fantasySeasonId = Number(request.nextUrl.searchParams.get('fantasySeasonId'));
     const requestedTheme = request.nextUrl.searchParams.get('theme');

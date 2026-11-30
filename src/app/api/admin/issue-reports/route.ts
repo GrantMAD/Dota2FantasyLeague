@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { deliverPushNotifications } from '@/lib/push-notifications';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -57,7 +57,7 @@ async function getHandler(request: NextRequest) {
     }
     const search = rawSearch.replace(/[^\p{L}\p{N}\s-]/gu, '').trim();
     const page = Math.min(requestedPage, 10_000);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     let query = supabase.from('issue_reports')
       .select('id, user_id, title, category, severity, description, page_url, screenshot_path, status, resolution_note, created_at, updated_at, resolved_at, updated_by', { count: 'exact' })
       .order('created_at', { ascending: false })
@@ -157,7 +157,7 @@ async function patchHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Resolution notes must be 2,000 characters or fewer.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await supabase.rpc('update_issue_report_status', {
       p_report_id: reportId,
       p_admin_id: auth.userId,

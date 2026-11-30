@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth, applyRefreshedTokens } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -49,7 +49,7 @@ async function getHandler(request: NextRequest) {
   try {
     const auth = await verifyAuth(request);
     const { userId } = auth;
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     const users = supabase.from('users') as unknown as UserQuery;
     const { data, error } = await users
@@ -108,7 +108,7 @@ async function putHandler(request: NextRequest) {
     const auth = await verifyAuth(request);
     const { userId } = auth;
     const body = await request.json();
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     const payload: Record<string, string | boolean | null> = {};
 

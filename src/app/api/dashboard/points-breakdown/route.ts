@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedTokens, isAuthError, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import {
   buildGameweekPointsBreakdown,
   getCurrentGameweekId,
@@ -48,7 +48,7 @@ const toCategories = (record: BreakdownRecord | null): PlayerPointCategories => 
 async function getHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: fantasySeason, error: seasonError } = await (supabase.from('fantasy_seasons') as any)
       .select('id, season_id, total_points, triple_captain_gameweek_id, bench_boost_gameweek_id')

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -29,7 +29,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Missing tokens' }, { status: 400 });
     }
 
-    const { data, error } = await supabaseServer().auth.getClaims(body.access_token);
+    const { data, error } = await getSupabaseServerClient().auth.getClaims(body.access_token);
     if (error || typeof data?.claims?.sub !== 'string') {
       return NextResponse.json({ error: 'Invalid access token' }, { status: 401 });
     }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { isExpoPushToken } from '@/lib/push-notifications';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -33,7 +33,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'A valid Expo push token and mobile platform are required.' }, { status: 400 });
     }
 
-    const tokenTable = supabaseServer().from('user_push_tokens');
+    const tokenTable = getSupabaseServerClient().from('user_push_tokens');
     const { data: existingToken, error: lookupError } = await tokenTable
       .select('user_id')
       .eq('expo_push_token', body.token)
@@ -114,7 +114,7 @@ async function deleteHandler(request: NextRequest) {
       return NextResponse.json({ error: 'A valid Expo push token is required.' }, { status: 400 });
     }
 
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('user_push_tokens')
       .delete()
       .eq('user_id', userId)

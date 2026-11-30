@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 const USER_FIELDS = 'id, username, display_name, avatar_url';
@@ -51,7 +51,7 @@ async function getHandler(request: NextRequest) {
   let auth: Awaited<ReturnType<typeof verifyAuth>> | undefined;
   try {
     auth = await verifyAuth(request);
-    const db = supabaseServer();
+    const db = getSupabaseServerClient();
     const rawQuery = new URL(request.url).searchParams.get('q');
 
     if (rawQuery !== null) {
@@ -184,7 +184,7 @@ async function postHandler(request: NextRequest) {
       return responseWithAuth({ error: 'You cannot follow yourself.' }, 400, auth);
     }
 
-    const { error } = await supabaseServer().from('user_follows').insert({
+    const { error } = await getSupabaseServerClient().from('user_follows').insert({
       follower_id: auth.userId,
       followed_id: targetUserId,
     });
@@ -226,7 +226,7 @@ async function deleteHandler(request: NextRequest) {
       return responseWithAuth({ error: 'A valid user ID is required.' }, 400, auth);
     }
 
-    const { error } = await supabaseServer().from('user_follows')
+    const { error } = await getSupabaseServerClient().from('user_follows')
       .delete()
       .eq('follower_id', auth.userId)
       .eq('followed_id', targetUserId);

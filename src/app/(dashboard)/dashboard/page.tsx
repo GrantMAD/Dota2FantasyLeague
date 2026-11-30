@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { aggregatePlayerGameweekBreakdowns } from '@/lib/player-gameweek-breakdown';
 import { getEquivalentProviderIds, getRelatedPlayerIds } from '@/lib/jobs/player-identity';
@@ -28,7 +28,7 @@ async function getServerUserId(): Promise<string | null> {
     // Nothing at all → unauthenticated
     if (!token && !refreshToken) return null;
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Try the access token first
     if (token) {
@@ -54,7 +54,7 @@ async function getServerUserId(): Promise<string | null> {
 /** Fetch all dashboard stats server-side (mirrors the /api/dashboard/stats route logic). */
 async function fetchDashboardData(userId: string): Promise<DashboardData | null> {
   try {
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     type StarterQueryPlayer = {
       id: number;
@@ -429,7 +429,7 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
 /** Fetch the What's New data server-side. */
 async function fetchWhatsNew(userId: string): Promise<WhatsNewData | null> {
   try {
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const fantasySeason = await getOrCreateFantasySeason(supabase, userId);
     if (!fantasySeason?.season_id) {
       return { gameweek: null, events: [], updates: [] };

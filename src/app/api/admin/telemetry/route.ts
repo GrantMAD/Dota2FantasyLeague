@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { normalizeRoutePath, summarizeTelemetryEvents, type TelemetryEventType } from '@/lib/telemetry';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -39,7 +39,7 @@ async function getHandler(request: Request) {
     }
     const routeFilter = route ? normalizeRoutePath(route) : null;
     const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const columns = 'id, recorded_at, event_type, trace_id, route, method, resource, status_code, duration_ms, error_class, deployment_id, sample_rate, metadata';
 
     // The telemetry table is provisioned by the accompanying SQL migration.

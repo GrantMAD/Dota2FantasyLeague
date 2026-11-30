@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -11,7 +11,7 @@ async function postHandler(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const retentionDays = Math.min(3650, Math.max(1, Number(body.retentionDays ?? process.env.JOB_LOG_RETENTION_DAYS ?? 90)));
     const cutoff = new Date(Date.now() - retentionDays * 86_400_000).toISOString();
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const jobExecutionLog = supabase.from('job_execution_log') as any; // eslint-disable-line @typescript-eslint/no-explicit-any
     const { count, error } = await jobExecutionLog
       .delete({ count: 'exact' })

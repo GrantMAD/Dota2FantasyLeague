@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -13,7 +13,7 @@ import { withApiTelemetry } from '@/lib/api-telemetry';
  */
 async function getHandler(request: NextRequest) {
   try {
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const searchParams = request.nextUrl.searchParams;
     
     const status = searchParams.get('status');
@@ -76,7 +76,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid season fields.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
       .from('seasons')
       .insert([body])

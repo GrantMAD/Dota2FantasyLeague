@@ -1,4 +1,4 @@
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getTeamDisplayTag } from '@/lib/team-tag';
 import { getMatchSeriesKey } from '@/lib/match-series';
 import type { MatchData } from '@/app/(dashboard)/matches/components/MatchCard';
@@ -53,7 +53,7 @@ export interface InitialMatchesData {
 }
 
 export async function getInitialMatchesData(): Promise<InitialMatchesData> {
-  const supabase = supabaseServer();
+  const supabase = getSupabaseServerClient();
   const countQuery = (status?: string) => {
     let query = supabase.from('matches').select('id', { count: 'exact', head: true });
     if (status) query = query.eq('status', status);

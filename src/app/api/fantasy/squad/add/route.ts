@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -21,7 +21,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'playerIds must be a non-empty array of integer IDs.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Delegate all business logic (ownership check, squad creation, availability,
     // duplicate detection, squad-size limit, 3-per-team cap, role-composition

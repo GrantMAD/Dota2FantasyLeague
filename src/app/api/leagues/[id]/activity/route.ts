@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 interface RouteContext {
@@ -16,7 +16,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid league ID.' }, { status: 400 });
     }
 
-    const { data, error } = await supabaseServer().rpc('mobile_get_league_activity', {
+    const { data, error } = await getSupabaseServerClient().rpc('mobile_get_league_activity', {
       p_league_id: leagueId,
       p_limit: 50,
       p_viewer_id: userId,

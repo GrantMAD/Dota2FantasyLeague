@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/auth-utils';
 import { buildRoleBalanceReport, type ScoringSample } from '@/lib/scoring-analytics';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -32,7 +32,7 @@ async function getHandler(request: NextRequest) {
     await verifyAdminAuth(request);
     const seasonId = Number(request.nextUrl.searchParams.get('seasonId') ?? 1);
     const gameweekId = request.nextUrl.searchParams.get('gameweekId');
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     let performanceQuery = supabase.from('player_performances')
       .select('id, player_id, gameweek_id')

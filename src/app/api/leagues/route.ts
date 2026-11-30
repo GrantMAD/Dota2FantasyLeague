@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { deliverPushNotifications } from '@/lib/push-notifications';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -111,7 +111,7 @@ async function getHandler(request: NextRequest) {
     const user = await verifyAuth(request);
     const type = request.nextUrl.searchParams.get('type');
     const privacy = request.nextUrl.searchParams.get('privacy');
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Query leagues where user is a participant so we can enforce privacy directly in SQL
     let userLeagueIds: number[] = [];
@@ -190,7 +190,7 @@ async function postHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
     const body = await request.json() as Record<string, unknown>;
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     if (body.action === 'join') {
       const inviteCode = typeof body.inviteCode === 'string' ? body.inviteCode.trim().toUpperCase() : '';

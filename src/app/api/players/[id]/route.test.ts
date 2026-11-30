@@ -3,8 +3,8 @@ import { GET } from './route';
 
 const mockSupabaseServer = jest.fn();
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: (...args: unknown[]) => mockSupabaseServer(...args),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: (...args: unknown[]) => mockSupabaseServer(...args),
 }));
 
 jest.mock('@/lib/api-telemetry', () => ({

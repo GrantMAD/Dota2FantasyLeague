@@ -12,8 +12,8 @@ jest.mock('@/lib/api-telemetry', () => ({
   withApiTelemetry: (_method: string, _path: string, handler: unknown) => handler,
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: () => mockSupabaseServer(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: () => mockSupabaseServer(),
 }));
 
 import { GET } from './route';

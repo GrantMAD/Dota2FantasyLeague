@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { getRoleByHeroName } from '@/lib/constants/dota-heroes';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -80,7 +80,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid gameweek ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Fetch gameweek
     const { data: gameweekData, error: gwError } = await supabase
@@ -327,7 +327,7 @@ async function patchHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'No valid fields to update.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     const { data, error } = await supabase.from('gameweeks')
       .update(update)

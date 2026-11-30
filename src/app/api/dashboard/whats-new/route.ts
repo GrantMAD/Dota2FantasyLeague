@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthError, verifyAuth } from '@/lib/auth-utils';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { fetchGameweekTournaments, isGameweekEndingSoon } from '@/lib/dashboard/gameweek-tournaments';
 
@@ -49,7 +49,7 @@ function countStatuses(statuses: Array<{ status: string | null }>) {
 async function getHandler(request: NextRequest) {
   try {
     const { userId } = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const fantasySeason = await getOrCreateFantasySeason(supabase, userId);
 
     if (!fantasySeason?.season_id) {

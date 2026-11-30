@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, applyRefreshedTokens, isAuthError } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -81,7 +81,7 @@ async function getHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid notification cursor.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const query = supabase
       .from('user_notifications')
       .select('id, type, title, message, is_read, created_at, metadata')
@@ -140,7 +140,7 @@ async function getHandler(request: NextRequest) {
 async function putHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('user_notifications')
       .update({ is_read: true })
       .eq('user_id', user.userId)
@@ -165,7 +165,7 @@ async function putHandler(request: NextRequest) {
 async function deleteHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('user_notifications')
       .delete()
       .eq('user_id', user.userId)

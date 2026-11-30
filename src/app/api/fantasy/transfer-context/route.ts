@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -8,7 +8,7 @@ import { withApiTelemetry } from '@/lib/api-telemetry';
 async function getHandler(request: NextRequest) {
   try {
     const { userId } = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const fantasySeason = await getOrCreateFantasySeason(supabase, userId);
 
     if (!fantasySeason || !fantasySeason.id) {

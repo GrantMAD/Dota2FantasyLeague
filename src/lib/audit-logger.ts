@@ -1,4 +1,4 @@
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 
 export interface AuditActionParams {
   tableName: string;
@@ -18,7 +18,7 @@ export interface AuditActionParams {
  */
 export async function logAuditAction(params: AuditActionParams): Promise<void> {
   try {
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { error } = await supabase.from('audit_log').insert({
       table_name: params.tableName,
       record_id: params.recordId ?? null,

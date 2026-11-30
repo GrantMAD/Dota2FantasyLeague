@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase, supabaseServer } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { enforceAuthRateLimit } from '@/lib/auth-rate-limit';
 import { getEmailConfirmationRedirectUrl } from '@/lib/auth-redirect';
@@ -36,7 +37,7 @@ async function postHandler(request: NextRequest) {
       );
     }
     
-    const adminSupabase = supabaseServer();
+    const adminSupabase = getSupabaseServerClient();
 
     // Sign up user
     const { data: authData, error: signUpError } = await supabase.auth.signUp({

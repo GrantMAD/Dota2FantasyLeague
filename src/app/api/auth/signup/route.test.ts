@@ -9,7 +9,10 @@ const mockEnforceAuthRateLimit = jest.fn();
 
 jest.mock('@/lib/supabase', () => ({
   supabase: { auth: { signUp: (...args: unknown[]) => mockSignUp(...args) } },
-  supabaseServer: (...args: unknown[]) => mockSupabaseServer(...args),
+}));
+
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: (...args: unknown[]) => mockSupabaseServer(...args),
 }));
 
 jest.mock('@/lib/api-telemetry', () => ({

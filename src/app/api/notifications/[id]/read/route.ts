@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -22,7 +22,7 @@ async function putHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid notification ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const notificationTable = supabase.from('user_notifications');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const notificationQuery = notificationTable as any;

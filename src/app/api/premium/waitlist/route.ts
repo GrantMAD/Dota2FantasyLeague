@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 function getErrorStatus(error: unknown): number {
@@ -18,7 +18,7 @@ function getErrorMessage(error: unknown): string {
 async function getHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const { data, error } = await supabaseServer()
+    const { data, error } = await getSupabaseServerClient()
       .from('premium_waitlist')
       .select('email')
       .eq('user_id', user.userId)
@@ -71,7 +71,7 @@ async function postHandler(request: NextRequest) {
     }
 
     const now = new Date().toISOString();
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('premium_waitlist')
       .upsert(
         {
@@ -103,7 +103,7 @@ async function postHandler(request: NextRequest) {
 async function deleteHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('premium_waitlist')
       .delete()
       .eq('user_id', user.userId);

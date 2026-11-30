@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -7,7 +7,7 @@ const PUBLIC_CACHE_HEADERS = { 'Cache-Control': 'public, s-maxage=3600, stale-wh
 
 async function getHandler() {
   try {
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     
     // Fetch distinct non-null countries from profiles
     // Supabase doesn't have a native SELECT DISTINCT, so we fetch all and filter in memory.

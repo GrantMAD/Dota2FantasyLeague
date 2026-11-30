@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -14,7 +14,7 @@ async function patchHandler(
 ) {
   try {
     await verifyAdminAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { id: rawId } = await params;
     const id = parseInt(rawId, 10);
 

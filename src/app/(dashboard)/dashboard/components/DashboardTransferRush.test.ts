@@ -1,5 +1,5 @@
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: jest.fn(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: jest.fn(),
   getSupabaseClient: jest.fn(),
 }));
 

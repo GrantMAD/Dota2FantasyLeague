@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -41,7 +41,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid player ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Fetch transfer history, joined with team names for display
     const { data, error } = await supabase

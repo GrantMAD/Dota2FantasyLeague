@@ -22,8 +22,8 @@ jest.mock('@/lib/fantasy-season', () => ({
   getOrCreateFantasySeason: (...args: unknown[]) => mockGetOrCreateFantasySeason(...args),
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: () => mockSupabaseServer(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: () => mockSupabaseServer(),
 }));
 
 describe('User Goals API (/api/user/goals)', () => {

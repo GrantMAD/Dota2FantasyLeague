@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 async function getHandler(request: NextRequest) {
@@ -21,7 +21,7 @@ async function getHandler(request: NextRequest) {
       );
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const [
       { data: players, error: playersError },
       { data: memberships, error: membershipsError },

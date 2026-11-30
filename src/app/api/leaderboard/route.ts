@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { verifyAuth } from '@/lib/auth-utils';
 import {
@@ -22,7 +22,7 @@ async function getHandler(request: NextRequest) {
     const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10));
     const limit = Math.min(100, parseInt(searchParams.get('limit') ?? '50', 10));
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     let currentUserId: string | null = null;
     try {
       currentUserId = (await verifyAuth(request)).userId;

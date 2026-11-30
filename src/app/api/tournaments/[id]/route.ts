@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -57,7 +57,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid tournament ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // 1. Fetch tournament
     const { data: tournamentData, error: tError } = await supabase

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 const AVATAR_BUCKET = 'profile-avatars';
@@ -99,7 +99,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'The selected file does not match its image type.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     await ensureAvatarBucket(supabase.storage);
 
     const { data: existingProfile, error: profileReadError } = await supabase

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { LandingStats } from '@/components/LandingStats';
 import { ParticleCanvas } from '@/components/landing/ParticleCanvas';
 import { CountdownTimer } from '@/components/landing/CountdownTimer';
@@ -91,7 +91,7 @@ export default async function Home() {
     cookieStore.get('sb-refresh-token')?.value,
   );
 
-  const supabase = supabaseServer();
+  const supabase = getSupabaseServerClient();
   const [playersRes, teamsRes] = await Promise.all([
     supabase.from('professional_players').select('*', { count: 'exact', head: true }),
     supabase.from('professional_teams').select('*', { count: 'exact', head: true }),

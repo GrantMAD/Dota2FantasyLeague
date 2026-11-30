@@ -1,14 +1,14 @@
 import { NextRequest } from 'next/server';
 import { DELETE, POST } from '../route';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 
 jest.mock('@/lib/auth-utils', () => ({
   verifyAuth: jest.fn(),
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: jest.fn(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: jest.fn(),
 }));
 
 function createRequest(method: string, body?: unknown): NextRequest {
@@ -32,7 +32,7 @@ describe('push token API', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(verifyAuth).mockResolvedValue({ userId: 'user-1' } as Awaited<ReturnType<typeof verifyAuth>>);
-    jest.mocked(supabaseServer).mockReturnValue(client as unknown as ReturnType<typeof supabaseServer>);
+    jest.mocked(getSupabaseServerClient).mockReturnValue(client as unknown as ReturnType<typeof getSupabaseServerClient>);
     select.mockReturnValue(table);
     maybeSingle.mockResolvedValue({ data: null, error: null });
     insert.mockResolvedValue({ error: null });

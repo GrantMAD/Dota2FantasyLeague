@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 type ConsentRow = {
@@ -16,7 +16,7 @@ function getErrorStatus(error: unknown, fallback: number): number {
 async function getHandler(request: NextRequest) {
   try {
     const { userId } = await verifyAuth(request);
-    const { data, error } = await supabaseServer().from('users')
+    const { data, error } = await getSupabaseServerClient().from('users')
       .select('season_recap_sharing_consent')
       .eq('id', userId)
       .maybeSingle();
@@ -47,7 +47,7 @@ async function putHandler(request: NextRequest) {
       return NextResponse.json({ error: 'sharingConsent must be true or false.' }, { status: 400 });
     }
 
-    const { data, error } = await supabaseServer().from('users')
+    const { data, error } = await getSupabaseServerClient().from('users')
       .update({
         season_recap_sharing_consent: body.sharingConsent,
         updated_at: new Date().toISOString(),

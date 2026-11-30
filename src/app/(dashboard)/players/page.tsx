@@ -1,6 +1,6 @@
 import PlayersPageClient from './PlayersPageClient';
 import { getPlayersCatalogData, type PlayersCatalogResponse } from '@/lib/players-catalog';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,7 @@ export default async function PlayersPage() {
 
   try {
     initialData = await getPlayersCatalogData(
-      supabaseServer(),
+      getSupabaseServerClient(),
       new URLSearchParams({
         limit: '20',
         offset: '0',

@@ -1,15 +1,15 @@
 import { NextRequest } from 'next/server';
 import { POST } from '../route';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 
 jest.mock('@/lib/auth-utils', () => ({
   applyRefreshedTokens: jest.fn(),
   verifyAuth: jest.fn(),
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: jest.fn(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: jest.fn(),
 }));
 
 describe('profile avatar API', () => {
@@ -38,7 +38,7 @@ describe('profile avatar API', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(verifyAuth).mockResolvedValue({ userId: 'user-1' } as Awaited<ReturnType<typeof verifyAuth>>);
-    jest.mocked(supabaseServer).mockReturnValue(client as unknown as ReturnType<typeof supabaseServer>);
+    jest.mocked(getSupabaseServerClient).mockReturnValue(client as unknown as ReturnType<typeof getSupabaseServerClient>);
     query.select.mockReturnValue(query);
     query.update.mockReturnValue(query);
     query.eq.mockReturnValue(query);

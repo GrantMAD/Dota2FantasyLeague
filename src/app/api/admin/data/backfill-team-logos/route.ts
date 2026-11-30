@@ -11,7 +11,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth } from '@/lib/auth-utils';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -55,7 +55,7 @@ async function postHandler(request: NextRequest) {
     );
   }
 
-  const supabase = supabaseServer();
+  const supabase = getSupabaseServerClient();
 
   // Fetch all teams in the DB that have no logo
   const { data: teamData, error: fetchErr } = await supabase.from('professional_teams')

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { calculateFixtureDifficulty, type CompletedTeamMatch } from '@/lib/fixture-difficulty';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -39,7 +39,7 @@ async function getHandler(request: NextRequest) {
       );
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const ratings = await Promise.all(teamIds.map(async (teamId) => {
       const { data, error } = await supabase.from('matches')
         .select('team_a_id, team_b_id, winner_team_id, scheduled_time')

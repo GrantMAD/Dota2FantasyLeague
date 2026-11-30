@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth, createErrorResponse } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -38,7 +38,7 @@ async function getHandler(request: NextRequest) {
     const offset = parseInt(searchParams.get('offset') || '0');
     const statusFilter = searchParams.get('status');
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     let query = supabase.from('matches')
       .select('*', { count: 'exact' })

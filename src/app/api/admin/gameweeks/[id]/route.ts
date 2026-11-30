@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -38,7 +38,7 @@ async function patchHandler(
       );
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data: gameweek, error: fetchError } = await supabase
       .from('gameweeks')
       .select('id, status')

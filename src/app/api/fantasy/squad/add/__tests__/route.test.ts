@@ -7,8 +7,8 @@ import { POST } from '../route';
 
 const mockRpc = jest.fn();
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: jest.fn(() => ({
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: jest.fn(() => ({
     rpc: mockRpc,
   })),
 }));

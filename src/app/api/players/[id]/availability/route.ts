@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -38,7 +38,7 @@ async function putHandler(request: NextRequest, context: RouteContext) {
       );
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
       .from('professional_players')
       .update({

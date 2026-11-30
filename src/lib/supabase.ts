@@ -9,14 +9,3 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 // Client-side Supabase client (for browser)
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-// Server-side Supabase client (for API routes and server actions)
-export const supabaseServer = () => {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  
-  if (!serviceRoleKey) {
-    throw new Error('Missing Supabase service role key');
-  }
-  
-  return createClient(supabaseUrl, serviceRoleKey);
-};

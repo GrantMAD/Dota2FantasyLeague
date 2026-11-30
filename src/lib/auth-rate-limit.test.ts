@@ -4,8 +4,8 @@ import { NextRequest } from 'next/server';
 const mockRpc = jest.fn();
 const mockSupabaseServer = jest.fn();
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: () => mockSupabaseServer(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: () => mockSupabaseServer(),
 }));
 
 import { enforceAuthRateLimit } from './auth-rate-limit';

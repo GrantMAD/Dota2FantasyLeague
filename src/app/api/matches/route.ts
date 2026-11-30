@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { getTeamDisplayTag } from '@/lib/team-tag';
 import { getMatchSeriesKey } from '@/lib/match-series';
@@ -86,7 +86,7 @@ function escapeLikeTerm(value: string): string {
 }
 
 function buildMatchQuery(
-  supabase: ReturnType<typeof supabaseServer>,
+  supabase: ReturnType<typeof getSupabaseServerClient>,
   filters: {
     countOnly?: boolean;
     ascending: boolean;
@@ -170,7 +170,7 @@ async function getHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid match filters or pagination parameters.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     let tournamentSeriesIds: number[] | null = null;
 
     if (tournamentId > 0) {

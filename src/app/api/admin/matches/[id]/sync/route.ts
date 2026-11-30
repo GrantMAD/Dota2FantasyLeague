@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth, createErrorResponse } from '@/lib/auth-utils';
 import { runJob } from '@/lib/jobs/scheduler';
 import { logAuditAction } from '@/lib/audit-logger';
@@ -20,7 +20,7 @@ async function postHandler(
       return NextResponse.json({ error: 'Invalid match ID' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Verify match exists
     const { data: match, error: matchError } = await supabase

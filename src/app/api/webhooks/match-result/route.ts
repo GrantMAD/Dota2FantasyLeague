@@ -1,5 +1,5 @@
 import { after, NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { runJob } from '@/lib/jobs/scheduler';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -39,7 +39,7 @@ async function postHandler(request: NextRequest) {
     return NextResponse.json({ error: 'status must indicate that the match has concluded.' }, { status: 400 });
   }
 
-  const supabase = supabaseServer();
+  const supabase = getSupabaseServerClient();
   const { data: match, error: matchError } = await supabase
     .from('matches')
     .select('id, detailed_stats_fetched_at')

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 const BUCKET = 'issue-report-screenshots';
@@ -106,7 +106,7 @@ async function getHandler(request: NextRequest) {
   let auth: Awaited<ReturnType<typeof verifyAuth>> | undefined;
   try {
     auth = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const reportIdParameter = new URL(request.url).searchParams.get('reportId');
     const reportId = reportIdParameter === null ? null : Number(reportIdParameter);
     if (reportIdParameter !== null && (!Number.isSafeInteger(reportId) || (reportId ?? 0) <= 0)) {
@@ -166,10 +166,10 @@ async function postHandler(request: NextRequest) {
   let auth: Awaited<ReturnType<typeof verifyAuth>> | undefined;
   let uploadedPath: string | null = null;
   let reportCreated = false;
-  let storageClient: ReturnType<typeof supabaseServer> | undefined;
+  let storageClient: ReturnType<typeof getSupabaseServerClient> | undefined;
   try {
     auth = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     storageClient = supabase;
     const contentLength = Number(request.headers.get('content-length'));
     if (Number.isFinite(contentLength) && contentLength > MAX_SCREENSHOT_SIZE + 64 * 1024) {

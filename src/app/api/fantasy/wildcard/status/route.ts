@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -26,7 +26,7 @@ async function getHandler(request: NextRequest) {
     }
 
     // 3. Fetch the wildcard status from fantasy_seasons
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data: rawData, error } = await supabase
       .from('fantasy_seasons')
       .select('id, wildcard_used_gameweek_id, free_transfers')

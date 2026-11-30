@@ -1,8 +1,8 @@
 import { NextRequest } from 'next/server';
 import { POST } from '../route';
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: jest.fn(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: jest.fn(),
 }));
 
 describe('Transfer API Route', () => {

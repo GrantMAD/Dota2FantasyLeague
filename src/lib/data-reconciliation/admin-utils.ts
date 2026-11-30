@@ -400,7 +400,9 @@ async function applyVersionedEntityUpdate(params: {
     return { success: false, error: `${entityType} ${entityId} not found` };
   }
 
-  const currentRow = currentEntity as Record<string, unknown>;
+  const currentRow = Object.fromEntries(
+    fields.map((field) => [field, Reflect.get(currentEntity, field)]),
+  );
   const previousValues: Record<string, unknown> = {};
   const newValues: Record<string, unknown> = {};
   const changedFields: string[] = [];

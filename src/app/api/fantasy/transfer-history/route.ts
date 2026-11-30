@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { buildTransferHistoryAnalytics, type PlayerGameweekPrice, type PlayerGameweekScore, type PlayerTimestampPrice, type TransferAnalyticsRecord, type TransferGameweek, type TransferMember } from '@/lib/transfer-history-analytics';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -72,7 +72,7 @@ function getPlayerIds(value: unknown): number[] {
 async function getHandler(request: NextRequest) {
   try {
     const { userId } = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const currentFantasySeason = await getOrCreateFantasySeason(supabase, userId);
     const { data: fantasySeasons, error: seasonsError } = await supabase
       .from('fantasy_seasons')

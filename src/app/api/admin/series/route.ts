@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth, createErrorResponse } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -37,7 +37,7 @@ async function getHandler(request: NextRequest) {
     const gameweekId = searchParams.get('gameweek_id');
     const tournamentId = searchParams.get('tournament_id');
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     let query = supabase
       .from('tournament_series')

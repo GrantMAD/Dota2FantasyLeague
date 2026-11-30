@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth, createErrorResponse } from '@/lib/auth-utils';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -23,7 +23,7 @@ interface AdminGameweekRow {
 async function getHandler(request: NextRequest) {
   try {
     await verifyAdminAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Fetch all seasons ordered most recent first
     const { data: seasons, error: seasonsError } = await supabase
@@ -68,7 +68,7 @@ async function getHandler(request: NextRequest) {
 async function putHandler(request: NextRequest) {
   try {
     const adminId = await verifyAdminAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const body = await request.json();
     const { type, id, status, deadline_date, is_international_break, ...extraFields } = body;
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -44,14 +44,14 @@ async function getHandler(request: NextRequest) {
           { status: 400, headers: PRIVATE_CACHE_HEADERS },
         );
       }
-      const userScoreMap = await getUserScoreMap(supabaseServer(), userId, gameweekIds);
+      const userScoreMap = await getUserScoreMap(getSupabaseServerClient(), userId, gameweekIds);
       return NextResponse.json(
         { user_scores: Object.fromEntries(userScoreMap) },
         { headers: { 'Cache-Control': 'private, no-store' } },
       );
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let query = (supabase.from('gameweeks') as any)
       .select(`
@@ -263,7 +263,7 @@ async function getHandler(request: NextRequest) {
 }
 
 async function getUserScoreMap(
-  supabase: ReturnType<typeof supabaseServer>,
+  supabase: ReturnType<typeof getSupabaseServerClient>,
   userId: string,
   gameweekIds: number[],
 ): Promise<Map<number, number>> {

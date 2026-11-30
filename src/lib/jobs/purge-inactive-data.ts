@@ -459,7 +459,9 @@ export async function purgeInactiveData(): Promise<PurgeResult> {
 
       if (historyByCurrentTeam.error || historyByPreviousTeam.error) {
         const historyError = historyByCurrentTeam.error ?? historyByPreviousTeam.error;
-        result.errors.push(`Failed to check team roster history: ${historyError.message}`);
+        if (historyError) {
+          result.errors.push(`Failed to check team roster history: ${historyError.message}`);
+        }
       }
 
       if (recentMatchesErr || historyByCurrentTeam.error || historyByPreviousTeam.error) {

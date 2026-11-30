@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -9,7 +9,7 @@ import { withApiTelemetry } from '@/lib/api-telemetry';
 async function getHandler(request: NextRequest) {
   try {
     const { userId } = await verifyAuth(request);
-    const { data, error } = await supabaseServer()
+    const { data, error } = await getSupabaseServerClient()
       .from('user_tour_completions')
       .select('page_key, dismissed')
       .eq('user_id', userId);
@@ -46,7 +46,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'pageKey is required.' }, { status: 400 });
     }
 
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('user_tour_completions')
       .upsert(
         { user_id: userId, page_key: pageKey, completed_at: new Date().toISOString() },
@@ -80,7 +80,7 @@ async function patchHandler(request: NextRequest) {
       return NextResponse.json({ error: 'pageKey is required.' }, { status: 400 });
     }
 
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('user_tour_completions')
       .update({ dismissed: true })
       .eq('user_id', userId)
@@ -113,7 +113,7 @@ async function deleteHandler(request: NextRequest) {
       return NextResponse.json({ error: 'pageKey is required.' }, { status: 400 });
     }
 
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('user_tour_completions')
       .delete()
       .eq('user_id', userId)

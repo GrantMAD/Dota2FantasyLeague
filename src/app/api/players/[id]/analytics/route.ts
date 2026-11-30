@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
 import { canUsePremiumFeature } from '@/lib/premium';
 import { buildPlayerAnalytics } from '@/lib/player-analytics';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -22,7 +22,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
   try {
     const auth = await verifyAuth(request);
     const { id } = await context.params;
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data: profile } = await (supabase.from('users') as any).select('is_premium, subscription_tier').eq('id', auth.userId).maybeSingle(); // eslint-disable-line @typescript-eslint/no-explicit-any
     if (!canUsePremiumFeature(profile, 'advanced-analytics')) {
       return NextResponse.json({ error: 'Advanced analytics require a premium account.' }, { status: 403 });

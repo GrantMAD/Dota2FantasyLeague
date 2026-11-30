@@ -1,4 +1,4 @@
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 
 export type RawEntry = {
   id: number;
@@ -120,7 +120,7 @@ export function mapLeaderboardEntry(
 }
 
 export async function getPreviousRanks(
-  supabase: ReturnType<typeof supabaseServer>,
+  supabase: ReturnType<typeof getSupabaseServerClient>,
   entries: RawEntry[],
   gameweekId: string | null,
 ): Promise<Map<number, number>> {
@@ -176,7 +176,7 @@ export async function getPreviousRanks(
 }
 
 export async function getCurrentUserLeaderboardEntry(
-  supabase: ReturnType<typeof supabaseServer>,
+  supabase: ReturnType<typeof getSupabaseServerClient>,
   userId: string,
   { seasonId, gameweekId, country }: Pick<LeaderboardQuery, 'seasonId' | 'gameweekId' | 'country'>,
 ): Promise<LeaderboardRow | null> {
@@ -207,7 +207,7 @@ export async function getCurrentUserLeaderboardEntry(
 }
 
 export async function getLeaderboardData(
-  supabase: ReturnType<typeof supabaseServer>,
+  supabase: ReturnType<typeof getSupabaseServerClient>,
   { seasonId, gameweekId, country, page, limit }: LeaderboardQuery,
 ): Promise<LeaderboardData> {
   const offset = (page - 1) * limit;

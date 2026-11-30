@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 function getErrorStatus(error: unknown): number {
@@ -13,7 +13,7 @@ async function getHandler(request: NextRequest) {
   let auth: Awaited<ReturnType<typeof verifyAuth>> | undefined;
   try {
     auth = await verifyAuth(request);
-    const { data, error } = await supabaseServer()
+    const { data, error } = await getSupabaseServerClient()
       .from('player_watchlist')
       .select('player_id')
       .eq('user_id', auth.userId)
@@ -54,7 +54,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'A valid player ID is required.' }, { status: 400 });
     }
 
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('player_watchlist')
       .upsert(
         { user_id: auth.userId, player_id: playerId },
@@ -91,7 +91,7 @@ async function deleteHandler(request: NextRequest) {
       return NextResponse.json({ error: 'A valid player ID is required.' }, { status: 400 });
     }
 
-    const { error } = await supabaseServer()
+    const { error } = await getSupabaseServerClient()
       .from('player_watchlist')
       .delete()
       .eq('user_id', auth.userId)

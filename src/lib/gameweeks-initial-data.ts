@@ -1,10 +1,10 @@
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import type { GameweekRow } from '@/types/fantasy';
 
 type GameweeksResponse = { gameweeks: GameweekRow[] };
 
 export async function getInitialGameweeks(): Promise<GameweeksResponse> {
-  const supabase = supabaseServer();
+  const supabase = getSupabaseServerClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase.from('gameweeks') as any)
     .select('id, season_id, gameweek_number, start_date, end_date, deadline, status, created_at')

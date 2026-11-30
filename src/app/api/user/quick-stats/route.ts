@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 
 async function getHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const [fantasySeason, gameweeksRes] = await Promise.all([
       getOrCreateFantasySeason(supabase, user.userId),
       supabase

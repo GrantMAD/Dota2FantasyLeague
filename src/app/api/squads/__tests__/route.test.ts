@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { GET, POST } from '../route';
 
 jest.mock('@/lib/auth-utils', () => ({
@@ -8,8 +8,8 @@ jest.mock('@/lib/auth-utils', () => ({
   isAuthError: jest.requireActual('@/lib/auth-utils').isAuthError,
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: jest.fn(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: jest.fn(),
 }));
 
 function createRequest(method: string, url = 'http://localhost/api/squads', body?: unknown) {
@@ -40,8 +40,8 @@ describe('squads API route', () => {
       userId: 'user-1',
       email: 'manager@example.com',
     } as Awaited<ReturnType<typeof verifyAuth>>);
-    jest.mocked(supabaseServer).mockReturnValue(
-      client as unknown as ReturnType<typeof supabaseServer>
+    jest.mocked(getSupabaseServerClient).mockReturnValue(
+      client as unknown as ReturnType<typeof getSupabaseServerClient>
     );
     seasonQuery.select.mockReturnValue(seasonQuery);
     seasonQuery.eq.mockReturnValue(seasonQuery);
@@ -66,7 +66,7 @@ describe('squads API route', () => {
     }));
 
     expect(response.status).toBe(401);
-    expect(supabaseServer).not.toHaveBeenCalled();
+    expect(getSupabaseServerClient).not.toHaveBeenCalled();
   });
 
   it('creates a squad only after confirming that the season belongs to the caller', async () => {

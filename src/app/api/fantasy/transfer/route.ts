@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
 import { logAuditAction } from '@/lib/audit-logger';
 import { getFriendlyError } from '@/lib/error-messages';
@@ -44,7 +44,7 @@ async function postHandler(request: NextRequest) {
     }
 
     // 3. Call the Postgres RPC function
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await supabase.rpc('process_fantasy_transfer', {
       p_user_id: userId,
       p_fantasy_season_id: fantasySeasonId,

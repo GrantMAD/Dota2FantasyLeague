@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import type { TransferRushData, TransferRushPlayer, TransferRushPulse } from '@/types/fantasy';
 
@@ -137,7 +137,7 @@ async function getHandler(request: NextRequest) {
       1440
     );
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const now = new Date();
     const nowIso = now.toISOString();
 

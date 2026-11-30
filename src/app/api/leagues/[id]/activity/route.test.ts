@@ -8,8 +8,8 @@ jest.mock('@/lib/auth-utils', () => ({
   verifyAuth: (...args: unknown[]) => mockVerifyAuth(...args),
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: () => ({ rpc: (...args: unknown[]) => mockRpc(...args) }),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: () => ({ rpc: (...args: unknown[]) => mockRpc(...args) }),
 }));
 
 jest.mock('@/lib/api-telemetry', () => ({

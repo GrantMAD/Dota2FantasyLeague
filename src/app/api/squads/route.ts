@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthError, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
@@ -19,7 +19,7 @@ async function getHandler(request: NextRequest) {
       return NextResponse.json({ error: 'season_id must be a positive integer.' }, { status: 400 });
     }
 
-    let query = supabaseServer()
+    let query = getSupabaseServerClient()
       .from('fantasy_squads')
       .select(`
         id,
@@ -83,7 +83,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'name must be a non-empty string of at most 255 characters.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data: fantasySeason, error: fantasySeasonError } = await supabase
       .from('fantasy_seasons')
       .select('id')

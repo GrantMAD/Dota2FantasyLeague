@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth } from '@/lib/auth-utils';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -34,7 +34,7 @@ async function getHandler(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const seasonId = searchParams.get('season_id') || '1'; // Default to season 1 if not provided
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     
     // Fetch all rules for this season
     const { data, error } = await supabase
@@ -85,7 +85,7 @@ async function postHandler(request: NextRequest) {
     const body = await request.json();
     const { seasonId = 1 } = body;
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // 1. Get the max version
     const { data: maxVersionData, error: maxVersionError } = await supabase

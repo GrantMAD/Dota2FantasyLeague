@@ -98,7 +98,7 @@ function createSupabase(options?: {
       queries.push(query);
       return query;
     },
-  };
+  } as unknown as Parameters<typeof notifyLiveSquadMembers>[0];
   return { supabase, inserted, queries, deleted };
 }
 

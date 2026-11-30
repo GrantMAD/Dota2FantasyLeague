@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -20,7 +20,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid match ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await (supabase
       // The generated local schema does not include this table.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -73,7 +73,7 @@ async function postHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid or missing standInPlayerId.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await (supabase
       // The generated local schema does not include this table.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -121,7 +121,7 @@ async function deleteHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid or missing substitution ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { error } = await (supabase
       // The generated local schema does not include this table.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

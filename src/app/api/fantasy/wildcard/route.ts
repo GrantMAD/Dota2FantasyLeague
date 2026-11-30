@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -27,7 +27,7 @@ async function postHandler(request: NextRequest) {
     }
 
     // 3. Call the Postgres RPC to activate the wildcard
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await supabase.rpc('activate_wildcard', {
       p_user_id: userId,
       p_fantasy_season_id: fantasySeasonId,

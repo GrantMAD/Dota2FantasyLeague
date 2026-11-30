@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminAuth } from '@/lib/auth-utils';
 import { FantasyScoreCalculator } from '@/lib/jobs/calculate-fantasy-scores';
 import { buildSimulationReport, type ScoringSample } from '@/lib/scoring-analytics';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import type { PlayerPerformance } from '@/types/database';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -34,7 +34,7 @@ async function postHandler(request: NextRequest) {
     const seasonId = Number(body.seasonId ?? 1);
     const gameweekFrom = body.gameweekFrom ? Number(body.gameweekFrom) : null;
     const gameweekTo = body.gameweekTo ? Number(body.gameweekTo) : null;
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     let performanceQuery = supabase.from('player_performances')
       .select('*')

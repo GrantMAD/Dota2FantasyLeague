@@ -139,9 +139,9 @@ async function main() {
     for (let i = 0; i < ids.length; i += chunkSize) {
       const chunk = ids.slice(i, i + chunkSize);
       const { data } = await supabase.from(table).select(column).in(column, chunk);
-      const rows = (data ?? []) as Record<string, unknown>[];
-      for (const row of rows) {
-        const playerId = row[column];
+      for (const row of data ?? []) {
+        if (typeof row !== 'object' || row === null) continue;
+        const playerId = Reflect.get(row, column);
         if (typeof playerId === 'number') protected_.add(playerId);
       }
     }

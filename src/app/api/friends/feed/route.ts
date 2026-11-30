@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { applyRefreshedTokens, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 const PAGE_SIZE = 20;
@@ -85,7 +85,7 @@ async function getHandler(request: NextRequest) {
       return response;
     }
 
-    const { data, error } = await supabaseServer().rpc('get_followed_activity_feed', {
+    const { data, error } = await getSupabaseServerClient().rpc('get_followed_activity_feed', {
       p_viewer_id: auth.userId,
       p_before: cursor?.updatedAt ?? null,
       p_before_id: cursor?.activityId ?? null,

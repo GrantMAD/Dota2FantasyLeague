@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -41,7 +41,7 @@ async function getHandler(request: NextRequest) {
     const user = await verifyAuth(request);
     const gameweekId = request.nextUrl.searchParams.get('gameweekId');
     if (!gameweekId) return NextResponse.json({ error: 'gameweekId is required.' }, { status: 400 });
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const parsedGameweekId = Number(gameweekId);
     if (!Number.isInteger(parsedGameweekId) || parsedGameweekId <= 0) {
       return NextResponse.json({ error: 'A valid gameweekId is required.' }, { status: 400 });
@@ -166,7 +166,7 @@ async function putHandler(request: NextRequest) {
     }
     const bySlot = new Map(lineup.map((entry) => [entry.slot, entry]));
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: gameweek, error: gameweekError } = await (supabase.from('gameweeks') as any)
       .select('season_id, status, deadline')

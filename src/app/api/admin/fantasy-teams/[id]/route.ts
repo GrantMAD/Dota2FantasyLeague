@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth, createErrorResponse } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -115,7 +115,7 @@ async function getHandler(
       return NextResponse.json({ error: 'Invalid fantasy team ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // 1. Fetch fantasy season & manager profile
     const { data: rawFantasySeason, error: seasonError } = await supabase.from('fantasy_seasons')

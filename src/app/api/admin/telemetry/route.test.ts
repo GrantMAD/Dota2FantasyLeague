@@ -7,8 +7,8 @@ jest.mock('@/lib/auth-utils', () => ({
     Response.json({ error: error.message }, { status: error.status ?? 500 }),
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: () => mockSupabaseServer(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: () => mockSupabaseServer(),
 }));
 
 import { GET } from './route';

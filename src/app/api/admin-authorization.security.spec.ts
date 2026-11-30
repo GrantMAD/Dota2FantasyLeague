@@ -6,8 +6,8 @@ const mockMaybeSingle = jest.fn();
 const mockFrom = jest.fn();
 const mockCreateClient = jest.fn();
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: () => mockSupabaseServer(),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: () => mockSupabaseServer(),
 }));
 
 jest.mock('@supabase/supabase-js', () => ({

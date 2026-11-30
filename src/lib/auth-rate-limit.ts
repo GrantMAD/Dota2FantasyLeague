@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 
 type AuthRateLimitAction = 'signin' | 'signup';
 
@@ -43,7 +43,7 @@ export async function enforceAuthRateLimit(
     .digest('hex');
 
   try {
-    const { data, error } = await supabaseServer().rpc('consume_auth_rate_limit', {
+    const { data, error } = await getSupabaseServerClient().rpc('consume_auth_rate_limit', {
       p_action: action,
       p_identifier_hash: identifierHash,
     });

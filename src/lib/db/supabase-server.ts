@@ -6,17 +6,23 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/types/database';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let supabaseClient: any = null;
+function createSupabaseServerClient(url: string, key: string) {
+  return createClient(url, key, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+}
+
+let supabaseClient: ReturnType<typeof createSupabaseServerClient> | null = null;
 
 /**
  * Get or create Supabase server client
  * Reuses singleton instance for efficiency
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getSupabaseServerClient(): any {
+export function getSupabaseServerClient(): ReturnType<typeof createSupabaseServerClient> {
   if (supabaseClient) {
     return supabaseClient;
   }
@@ -37,13 +43,7 @@ export function getSupabaseServerClient(): any {
     );
   }
 
-  supabaseClient = createClient<Database>(url, serverKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-    },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  }) as any;
+  supabaseClient = createSupabaseServerClient(url, serverKey);
   return supabaseClient;
 }
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 const ANALYTICS_CACHE_TTL_MS = 30_000;
@@ -69,7 +69,7 @@ async function getHandler(request: NextRequest) {
       });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     const { data: season } = await supabase.from('fantasy_seasons')
       .select('id, season_id, budget, total_points, global_rank, free_transfers')

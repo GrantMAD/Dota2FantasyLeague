@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
 
 async function getHandler(request: NextRequest) {
   try {
     const { userId } = await verifyAuth(request);
-    const { data, error } = await supabaseServer().from('users')
+    const { data, error } = await getSupabaseServerClient().from('users')
       .select('theme_preference')
       .eq('id', userId)
       .maybeSingle();
@@ -27,7 +27,7 @@ async function putHandler(request: NextRequest) {
     if (body.theme !== 'light' && body.theme !== 'dark') {
       return NextResponse.json({ error: 'Theme must be light or dark.' }, { status: 400 });
     }
-    const { error } = await supabaseServer().from('users')
+    const { error } = await getSupabaseServerClient().from('users')
       .update({ theme_preference: body.theme, updated_at: new Date().toISOString() })
       .eq('id', userId);
     if (error) return NextResponse.json({ error: 'Unable to save theme preference.' }, { status: 500 });

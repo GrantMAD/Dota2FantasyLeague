@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -21,7 +21,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid gameweek ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
       const { data, error } = await supabase
         .from('gameweek_team_flags')
       .select(`
@@ -78,7 +78,7 @@ async function postHandler(request: NextRequest, context: RouteContext) {
       );
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
       const { data, error } = await supabase
         .from('gameweek_team_flags')
       .upsert(
@@ -123,7 +123,7 @@ async function deleteHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid or missing teamId.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
       const { error } = await supabase
         .from('gameweek_team_flags')
       .delete()

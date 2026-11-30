@@ -52,7 +52,7 @@ export class PlayersCatalogError extends Error {
 }
 
 export async function getPlayersCatalogData(
-  supabase: ReturnType<typeof import('@/lib/supabase').supabaseServer>,
+  supabase: ReturnType<typeof import('@/lib/db/supabase-server').getSupabaseServerClient>,
   searchParams: URLSearchParams,
 ): Promise<PlayersCatalogResponse> {
   const teamId = searchParams.get('team_id');

@@ -4,7 +4,7 @@
  * Helper functions for checking authentication and authorization
  */
 
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { recordRefreshedAuthTokens } from '@/lib/auth-token-context';
 export { applyRefreshedTokens, withAuthTokenPersistence } from '@/lib/auth-token-context';
 
@@ -67,7 +67,7 @@ export async function verifyAuth(
     } as AuthError;
   }
 
-  const supabase = supabaseServer();
+  const supabase = getSupabaseServerClient();
 
   // Verify the signed JWT claims locally when the project uses asymmetric keys.
   // Supabase falls back to server verification for symmetric signing keys.

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, applyRefreshedTokens, isAuthError } from '@/lib/auth-utils';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { aggregatePlayerGameweekBreakdowns } from '@/lib/player-gameweek-breakdown';
@@ -16,7 +16,7 @@ async function getHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Phase 1: Parallel initial queries (fantasy_season, gameweeks, user leagues)
     const [fantasySeason, gameweeksRes, previousClosedGameweekRes, leaguesRes, profileRes] = await Promise.all([

@@ -14,8 +14,8 @@ jest.mock('@/lib/auth-utils', () => ({
   verifyAuth: (...args: unknown[]) => mockVerifyAuth(...args),
 }));
 
-jest.mock('@/lib/supabase', () => ({
-  supabaseServer: (...args: unknown[]) => mockSupabaseServer(...args),
+jest.mock('@/lib/db/supabase-server', () => ({
+  getSupabaseServerClient: (...args: unknown[]) => mockSupabaseServer(...args),
 }));
 
 jest.mock('@/lib/api-telemetry', () => ({

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { getPlayersCatalogData, PlayersCatalogError } from '@/lib/players-catalog';
@@ -18,7 +18,7 @@ async function getHandler(request: NextRequest) {
   const cacheHeaders = { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=30' };
 
   try {
-    const response = await getPlayersCatalogData(supabaseServer(), searchParams);
+    const response = await getPlayersCatalogData(getSupabaseServerClient(), searchParams);
     return NextResponse.json(response, { headers: cacheHeaders });
   } catch (error) {
     if (error instanceof PlayersCatalogError) {
@@ -64,7 +64,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid player fields.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
       .from('professional_players')
       .insert([body])

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createErrorResponse, verifyAuth } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import {
   createPageViewEvent,
@@ -52,7 +52,7 @@ async function postHandler(request: Request) {
       : null;
     if (!event) return NextResponse.json({ error: 'Invalid telemetry event.' }, { status: 400 });
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const retainDetail = shouldRetainTelemetryDetail(
       event,
       getDetailSampleRate(process.env.TELEMETRY_DETAIL_SAMPLE_RATE),

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { getTeamDisplayTag } from '@/lib/team-tag';
 import { getPlayerIdentityKeys } from '@/lib/jobs/player-identity';
@@ -95,7 +95,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Invalid match ID.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // Fetch match details using the current schema.
     const { data: matchData, error: matchError } = await supabase

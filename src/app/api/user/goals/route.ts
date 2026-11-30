@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAuth, applyRefreshedTokens, isAuthError } from '@/lib/auth-utils';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -12,7 +12,7 @@ interface UpdateGoalsBody {
 async function getGoalsHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     const fantasySeason = await getOrCreateFantasySeason(supabase, user.userId);
     if (!fantasySeason || !fantasySeason.id) {
@@ -45,7 +45,7 @@ async function getGoalsHandler(request: NextRequest) {
 async function putGoalsHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     let body: UpdateGoalsBody;
     try {

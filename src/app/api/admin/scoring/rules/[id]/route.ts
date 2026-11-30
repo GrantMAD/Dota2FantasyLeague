@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth } from '@/lib/auth-utils';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
@@ -21,7 +21,7 @@ async function patchHandler(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: 'Rule enabled state must be a boolean.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
 
     // 1. Verify the rule is not published yet
     const { data: rule, error: fetchError } = await supabase

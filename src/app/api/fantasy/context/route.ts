@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuth, isAuthError } from '@/lib/auth-utils';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -72,7 +72,7 @@ function getSlotId(row: Record<string, unknown>, slot: Slot): number | null {
 async function getHandler(request: NextRequest) {
   try {
     const user = await verifyAuth(request);
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const requestedGameweekId = request.nextUrl.searchParams.get('gameweekId');
     const parsedRequestedGameweekId = requestedGameweekId === null ? null : Number(requestedGameweekId);
     if (parsedRequestedGameweekId !== null && (!Number.isInteger(parsedRequestedGameweekId) || parsedRequestedGameweekId <= 0)) {

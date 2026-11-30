@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabase';
+import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 
@@ -13,7 +13,7 @@ const PUBLIC_CACHE_HEADERS = { 'Cache-Control': 'public, s-maxage=60, stale-whil
  */
 async function getHandler(request: NextRequest) {
   try {
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const searchParams = request.nextUrl.searchParams;
     
     const limit = Math.min(parseInt(searchParams.get('limit') || '100'), 1000);
@@ -67,7 +67,7 @@ async function postHandler(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid team fields.' }, { status: 400 });
     }
 
-    const supabase = supabaseServer();
+    const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
       .from('professional_teams')
       .insert([body])
