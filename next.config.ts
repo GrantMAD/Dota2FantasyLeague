@@ -6,7 +6,8 @@ import type { NextConfig } from "next";
 // CSP notes:
 //  • script-src uses 'unsafe-inline' to allow the sidebar flash-prevention
 //    script in app/layout.tsx (<script dangerouslySetInnerHTML={...} />).
-//    Migrate to per-request nonces (Next.js middleware) to remove this.
+//    'unsafe-eval' is enabled only in development for React diagnostics.
+//    Migrate to per-request nonces (Next.js middleware) to remove unsafe-inline.
 //  • style-src uses 'unsafe-inline' because Tailwind and Radix UI inject
 //    inline styles at runtime.
 //  • font-src is 'self' only — next/font/google self-hosts Geist at build
@@ -19,7 +20,7 @@ import type { NextConfig } from "next";
 // ---------------------------------------------------------------------------
 const ContentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   [
     "img-src 'self' data: blob:",

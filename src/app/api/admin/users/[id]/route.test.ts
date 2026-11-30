@@ -60,7 +60,10 @@ describe('GET /api/admin/users/:id', () => {
                     {
                       id: 2,
                       name: 'Team Nigma',
-                      fantasy_squad_members: [],
+                      fantasy_squad_members: [
+                        { id: 1, player_id: 10, removed_date: null },
+                        { id: 2, player_id: 11, removed_date: '2026-01-15T00:00:00Z' },
+                      ],
                     },
                   ],
                 },
@@ -133,6 +136,9 @@ describe('GET /api/admin/users/:id', () => {
     expect(data.user.id).toBe('u-123');
     expect(data.user.email).toBe('amer@example.com');
     expect(data.fantasy_seasons).toHaveLength(1);
+    expect(data.fantasy_seasons[0].fantasy_squads[0].fantasy_squad_members).toEqual([
+      { id: 1, player_id: 10, removed_date: null },
+    ]);
     expect(data.league_memberships).toHaveLength(1);
     expect(data.created_leagues).toHaveLength(1);
     expect(data.issue_reports).toHaveLength(1);

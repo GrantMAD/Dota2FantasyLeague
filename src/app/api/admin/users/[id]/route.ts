@@ -78,6 +78,7 @@ async function getHandler(
             player_id,
             cost,
             acquired_date,
+            removed_date,
             professional_players(
               id,
               name,
@@ -90,6 +91,15 @@ async function getHandler(
         )
       `)
       .eq('user_id', id);
+
+    const activeFantasySeasons = (fantasySeasons ?? []).map((season) => ({
+      ...season,
+      fantasy_squads: (season.fantasy_squads ?? []).map((squad) => ({
+        ...squad,
+        fantasy_squad_members: (squad.fantasy_squad_members ?? [])
+          .filter((member) => !member.removed_date),
+      })),
+    }));
 
     // 4. Fetch joined leagues
     const { data: leagueMemberships } = await supabase
@@ -139,7 +149,7 @@ async function getHandler(
         email_confirmed_at: emailConfirmedAt,
         last_sign_in_at: lastSignInAt,
       },
-      fantasy_seasons: fantasySeasons || [],
+      fantasy_seasons: activeFantasySeasons,
       league_memberships: leagueMemberships || [],
       created_leagues: createdLeagues || [],
       issue_reports: issueReports || [],
