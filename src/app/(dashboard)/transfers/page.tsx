@@ -86,11 +86,13 @@ function TransfersPageContent() {
 
   // 1. Initial transfer context
   useEffect(() => {
+    let cancelled = false;
     async function fetchContext() {
       try {
         const contextRes = await fetchWithAuth('/api/fantasy/transfer-context');
         const context = await contextRes.json();
         if (!contextRes.ok) throw new Error(context.error || 'Failed to load transfer context');
+        if (cancelled) return;
 
         const ownedIds: number[] = context.ownedPlayerIds || [];
         setFantasySeasonId(context.fantasySeasonId);
@@ -104,25 +106,44 @@ function TransfersPageContent() {
             .filter((entry: { playerId: number; cost: number | null }) => Number.isFinite(entry.cost))
             .map((entry: { playerId: number; cost: number }) => [entry.playerId, entry.cost])
         ));
+        const basicOwnedPlayers = (context.ownedPlayers || []) as TransferPlayer[];
+        setOwnedPlayersMap(new Map(basicOwnedPlayers.map((player) => [player.id, player])));
 
         if (ownedIds.length > 0) {
-          const ownedRes = await fetchWithAuth(`/api/players?ids=${ownedIds.join(',')}&show_all=true`);
-          if (ownedRes.ok) {
-            const ownedData = await ownedRes.json();
-            const map = new Map<number, TransferPlayer>();
-            for (const p of (ownedData.data || [])) {
-              map.set(p.id, p);
+          void (async () => {
+            try {
+              const ownedRes = await fetchWithAuth(`/api/players?ids=${ownedIds.join(',')}&show_all=true`);
+              const ownedData = await ownedRes.json();
+              if (!ownedRes.ok) {
+                throw new Error(ownedData.error || 'Failed to load owned player details.');
+              }
+              if (cancelled) return;
+
+              const enrichedPlayers = new Map<number, TransferPlayer>();
+              for (const player of (ownedData.data || [])) {
+                enrichedPlayers.set(player.id, player);
+              }
+              setOwnedPlayersMap((current) => new Map([...current, ...enrichedPlayers]));
+            } catch (err: unknown) {
+              if (!cancelled) {
+                console.error('Failed to enrich current squad player details', err);
+              }
             }
-            setOwnedPlayersMap(map);
-          }
+          })();
         }
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load transfer context');
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Failed to load transfer context');
+        }
       } finally {
-        setTransferContextReady(true);
+        if (!cancelled) setTransferContextReady(true);
       }
     }
-    fetchContext();
+
+    void fetchContext();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {

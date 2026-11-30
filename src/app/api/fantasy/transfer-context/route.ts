@@ -21,76 +21,126 @@ async function getHandler(request: NextRequest) {
       });
     }
 
-    // Try to get wildcard status
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: wildcardData, error: wildcardError } = await (supabase.from('fantasy_seasons') as any)
-      .select('wildcard_used_gameweek_id')
-      .eq('id', fantasySeason.id)
-      .maybeSingle();
+    // Load the squad alongside wildcard usage; neither query depends on the other.
+    const [wildcardResult, squadResult] = await Promise.all([
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase.from('fantasy_seasons') as any)
+        .select('wildcard_used_gameweek_id')
+        .eq('id', fantasySeason.id)
+        .maybeSingle(),
+      supabase.from('fantasy_squads')
+        .select(`
+          id,
+          fantasy_squad_members(
+            player_id,
+            cost,
+            removed_date,
+            professional_players(
+              id,
+              name,
+              in_game_name,
+              primary_role,
+              profile_image_url,
+              team_id,
+              current_price,
+              availability_status,
+              professional_teams(name, logo_url)
+            )
+          )
+        `)
+        .eq('fantasy_season_id', fantasySeason.id)
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const { data: wildcardData, error: wildcardError } = wildcardResult;
     if (wildcardError) {
       console.error('[Transfer context] Failed to load Wildcard status:', wildcardError.message);
       return NextResponse.json({ error: 'Failed to load Wildcard status.' }, { status: 500 });
     }
 
     const wildcardUsedGameweekId = wildcardData?.wildcard_used_gameweek_id ?? null;
-    let wildcardUsedGameweekNumber: number | null = null;
-    if (wildcardUsedGameweekId !== null) {
-      const { data: wildcardGameweek, error: wildcardGameweekError } = await supabase
-        .from('gameweeks')
-        .select('gameweek_number')
-        .eq('id', wildcardUsedGameweekId)
-        .maybeSingle();
-      if (wildcardGameweekError) {
-        console.error('[Transfer context] Failed to load Wildcard gameweek:', wildcardGameweekError.message);
-        return NextResponse.json({ error: 'Failed to load Wildcard usage details.' }, { status: 500 });
-      }
-      wildcardUsedGameweekNumber = wildcardGameweek?.gameweek_number ?? null;
-    }
-
-    const { data: squadData, error: squadError } = await supabase.from('fantasy_squads')
-      .select('id, fantasy_squad_members(player_id, cost, removed_date)')
-      .eq('fantasy_season_id', fantasySeason.id)
-      .limit(1)
-      .maybeSingle();
+    const { data: squadData, error: squadError } = squadResult;
     const squad = squadData as {
       id: number;
-      fantasy_squad_members: { player_id: number; cost: number | string | null; removed_date: string | null }[];
+      fantasy_squad_members: {
+        player_id: number;
+        cost: number | string | null;
+        removed_date: string | null;
+        professional_players: {
+          id: number;
+          name: string;
+          in_game_name: string | null;
+          primary_role: string | null;
+          profile_image_url: string | null;
+          team_id: number | null;
+          current_price: number | null;
+          availability_status: string | null;
+          professional_teams: { name: string; logo_url: string | null } | null;
+        } | null;
+      }[];
     } | null;
     if (squadError) return NextResponse.json({ error: 'Failed to load squad transfer context.' }, { status: 500 });
 
-    const ownedPlayerIds = (squad?.fantasy_squad_members ?? [])
-      .filter((member: { removed_date: string | null }) => !member.removed_date)
+    const activeMembers = (squad?.fantasy_squad_members ?? [])
+      .filter((member) => !member.removed_date);
+    const ownedPlayerIds = activeMembers
       .map((member: { player_id: number }) => member.player_id);
 
-    // Resolve current market prices for owned players.
-    // We use the most recent player_prices row (ordered by gameweek_id DESC) so the
-    // sell value shown in the UI always matches what the player list shows, regardless
-    // of whether an upcoming gameweek with a future deadline exists yet.
-    let ownedPlayerCosts: { playerId: number; cost: number | null }[] = [];
-    if (ownedPlayerIds.length > 0) {
+    const priceQuery = ownedPlayerIds.length > 0
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: priceRows } = await (supabase.from('player_prices') as any)
+      ? (supabase.from('player_prices') as any)
         .select('player_id, price')
         .in('player_id', ownedPlayerIds)
         .order('gameweek_id', { ascending: false })
-        .limit(ownedPlayerIds.length);
-      // Build a map keyed by player_id — first row per player is the most recent price.
-      const priceMap = new Map<number, number>();
-      for (const row of (priceRows ?? []) as { player_id: number; price: number }[]) {
-        if (!priceMap.has(row.player_id)) priceMap.set(row.player_id, Number(row.price));
-      }
-      // Fall back to acquisition cost only when no price row exists at all.
-      ownedPlayerCosts = (squad?.fantasy_squad_members ?? [])
-        .filter((member: { removed_date: string | null }) => !member.removed_date)
-        .map((member: { player_id: number; cost: number | string | null }) => ({
-          playerId: member.player_id,
-          cost: priceMap.has(member.player_id)
-            ? priceMap.get(member.player_id)!
-            : (member.cost === null ? null : Number(member.cost)),
-        }));
-    } else {
-      ownedPlayerCosts = [];
+        .limit(ownedPlayerIds.length)
+      : Promise.resolve({ data: [], error: null });
+    const [wildcardGameweekResult, priceResult] = await Promise.all([
+      wildcardUsedGameweekId !== null
+        ? supabase
+            .from('gameweeks')
+            .select('gameweek_number')
+            .eq('id', wildcardUsedGameweekId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      priceQuery,
+    ]);
+    const { data: wildcardGameweek, error: wildcardGameweekError } = wildcardGameweekResult;
+    if (wildcardGameweekError) {
+      console.error('[Transfer context] Failed to load Wildcard gameweek:', wildcardGameweekError.message);
+      return NextResponse.json({ error: 'Failed to load Wildcard usage details.' }, { status: 500 });
     }
+    const wildcardUsedGameweekNumber = wildcardGameweek?.gameweek_number ?? null;
+
+    // Resolve current market prices for owned players. The most recent price
+    // keeps the sell value aligned with the player list.
+    const priceRows = (priceResult.data ?? []) as { player_id: number; price: number }[];
+    const priceMap = new Map<number, number>();
+    for (const row of priceRows) {
+      if (!priceMap.has(row.player_id)) priceMap.set(row.player_id, Number(row.price));
+    }
+    const ownedPlayerCosts = activeMembers.map((member) => ({
+      playerId: member.player_id,
+      cost: priceMap.has(member.player_id)
+        ? priceMap.get(member.player_id)!
+        : (member.cost === null ? null : Number(member.cost)),
+    }));
+
+    const currentPriceByPlayerId = new Map(
+      ownedPlayerCosts.map(({ playerId, cost }) => [playerId, cost]),
+    );
+    const ownedPlayers = activeMembers.flatMap((member) => {
+      const player = member.professional_players;
+      if (!player) return [];
+      return [{
+        ...player,
+        current_price: currentPriceByPlayerId.get(player.id) ?? player.current_price,
+        price_history: [],
+        recent_points: null,
+        gameweek_points: null,
+        ownership_percentage: null,
+      }];
+    });
 
     return NextResponse.json({
       fantasySeasonId: fantasySeason.id,
@@ -101,6 +151,7 @@ async function getHandler(request: NextRequest) {
       wildcardUsedGameweekNumber,
       ownedPlayerIds,
       ownedPlayerCosts,
+      ownedPlayers,
     });
   } catch (error: unknown) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number((error as { status: number }).status) : 500;

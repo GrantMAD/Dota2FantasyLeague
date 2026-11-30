@@ -177,15 +177,25 @@ test.describe('manager fantasy workflows', () => {
 
   test('completes a role-matched player transfer and updates the budget and transfer count', async ({ page }) => {
     let transferRequest: { fantasySeasonId?: number; transfersIn?: number[]; transfersOut?: number[] } | null = null;
+    let ownedDetailsResolved = false;
     await installFallbackRoutes(page);
     await page.route('**/api/fantasy/transfer-context', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ fantasySeasonId: 1, budget: 20, freeTransfers: 2, wildcardUsed: false, ownedPlayerIds: players.slice(0, 8).map((player) => player.id) }),
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: players.slice(0, 8).map((player) => player.id),
+          ownedPlayers: players.slice(0, 8),
+        }),
       });
     });
     await page.route('**/api/players?ids=1,2,3,4,5,6,7,8&show_all=true', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      ownedDetailsResolved = true;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: players.slice(0, 8) }) });
     });
     await page.route('**/api/players?limit=20&offset=0&sort=price&desc=true', async (route) => {
@@ -202,6 +212,10 @@ test.describe('manager fantasy workflows', () => {
     await signIn(page);
 
     await page.goto('/transfers');
+    const squadPanel = page.locator('section').filter({ hasText: 'Your Squad' });
+    await expect(squadPanel.getByText('Carry One', { exact: true })).toBeVisible({ timeout: 1000 });
+    expect(ownedDetailsResolved).toBe(false);
+
     const newCarryRow = page.getByRole('row').filter({ hasText: 'New Carry' });
     const ownedCarryRow = page.getByRole('row').filter({ hasText: 'Carry One' });
     await newCarryRow.getByTitle('Select to buy').click();

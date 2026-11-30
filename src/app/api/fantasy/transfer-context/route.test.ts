@@ -66,7 +66,40 @@ describe('GET /api/fantasy/transfer-context', () => {
         eq: jest.fn().mockReturnThis(),
         limit: jest.fn().mockReturnThis(),
         maybeSingle: jest.fn().mockResolvedValue({
-          data: { id: 55, fantasy_squad_members: [{ player_id: 22, cost: '8.50', removed_date: null }] },
+          data: {
+            id: 55,
+            fantasy_squad_members: [{
+              player_id: 22,
+              cost: '8.50',
+              removed_date: null,
+              professional_players: {
+                id: 22,
+                name: 'Carry Player',
+                in_game_name: 'Carry',
+                primary_role: 'Carry',
+                profile_image_url: null,
+                team_id: 3,
+                current_price: 8.5,
+                availability_status: 'available',
+                professional_teams: { name: 'Team A', logo_url: null },
+              },
+            }, {
+              player_id: 23,
+              cost: '7.00',
+              removed_date: '2026-01-15T00:00:00Z',
+              professional_players: {
+                id: 23,
+                name: 'Former Player',
+                in_game_name: 'Former',
+                primary_role: 'Mid',
+                profile_image_url: null,
+                team_id: 4,
+                current_price: 7,
+                availability_status: 'available',
+                professional_teams: { name: 'Team B', logo_url: null },
+              },
+            }],
+          },
           error: null,
         }),
       },
@@ -100,6 +133,14 @@ describe('GET /api/fantasy/transfer-context', () => {
       ownedPlayerIds: [22],
       // cost comes from player_prices (current market price), not acquisition cost
       ownedPlayerCosts: [{ playerId: 22, cost: 9.0 }],
+      ownedPlayers: [
+        expect.objectContaining({
+          id: 22,
+          name: 'Carry Player',
+          current_price: 9.0,
+          professional_teams: { name: 'Team A', logo_url: null },
+        }),
+      ],
     });
     expect(queries.gameweeks.eq).toHaveBeenCalledWith('id', 91);
     expect(mockGetOrCreateFantasySeason).toHaveBeenCalledWith(expect.anything(), 'manager-1');
