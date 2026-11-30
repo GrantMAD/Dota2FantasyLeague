@@ -46,6 +46,27 @@ describe('getSupabaseServerClient', () => {
     );
   });
 
+  it('creates a fresh auth client instead of reusing the database singleton', async () => {
+    const firstAuthClient = { auth: {} };
+    const secondAuthClient = { auth: {} };
+    mockCreateClient
+      .mockReturnValueOnce(client)
+      .mockReturnValueOnce(firstAuthClient)
+      .mockReturnValueOnce(secondAuthClient);
+    const { createSupabaseAuthClient, getSupabaseServerClient } = await import('./supabase-server');
+
+    const databaseClient = getSupabaseServerClient();
+    const first = createSupabaseAuthClient();
+    const second = createSupabaseAuthClient();
+
+    expect(databaseClient).toBe(client);
+    expect(first).toBe(firstAuthClient);
+    expect(second).toBe(secondAuthClient);
+    expect(first).not.toBe(databaseClient);
+    expect(second).not.toBe(databaseClient);
+    expect(mockCreateClient).toHaveBeenCalledTimes(3);
+  });
+
   it('throws instead of falling back to the anon key when the service-role key is missing', async () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const { getSupabaseServerClient } = await import('./supabase-server');

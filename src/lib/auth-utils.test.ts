@@ -9,8 +9,10 @@ import {
 import { withAuthTokenPersistence } from './auth-token-context';
 
 const mockSupabaseServer = jest.fn();
+const mockSupabaseAuth = jest.fn();
 
 jest.mock('@/lib/db/supabase-server', () => ({
+  createSupabaseAuthClient: (...args: unknown[]) => mockSupabaseAuth(...args),
   getSupabaseServerClient: (...args: unknown[]) => mockSupabaseServer(...args),
 }));
 
@@ -50,15 +52,18 @@ describe('auth-utils', () => {
       eq: jest.fn().mockReturnThis(),
       maybeSingle: jest.fn().mockResolvedValue({ data: { role: 'manager' }, error: null }),
     };
-    const supabase = {
+    const authClient = {
       auth: {
         getClaims,
         refreshSession: jest.fn().mockResolvedValue(refreshSession ?? { data: null, error: { message: 'unused' } }),
       },
+    };
+    const databaseClient = {
       from: jest.fn(() => query),
     };
-    mockSupabaseServer.mockReturnValue(supabase);
-    return { supabase, query };
+    mockSupabaseAuth.mockReturnValue(authClient);
+    mockSupabaseServer.mockReturnValue(databaseClient);
+    return { supabase: authClient, databaseClient, query };
   }
 
   it('refreshes expired bearer tokens using the custom refresh cookie created at sign-in', async () => {
@@ -90,6 +95,7 @@ describe('auth-utils', () => {
       refreshedAccessToken: 'fresh-access',
       refreshedRefreshToken: 'fresh-refresh',
     });
+    expect(mockSupabaseServer).not.toHaveBeenCalled();
   });
 
   it('reads the custom access cookie when no bearer token is provided', async () => {
@@ -102,7 +108,7 @@ describe('auth-utils', () => {
 
     expect(supabase.auth.getClaims).toHaveBeenCalledWith('cookie-access-token');
     expect(result.userId).toBe('manager-2');
-    expect(supabase.from).not.toHaveBeenCalled();
+    expect(mockSupabaseServer).not.toHaveBeenCalled();
   });
 
   it('refreshes a session when only the refresh cookie is present', async () => {
@@ -138,7 +144,7 @@ describe('auth-utils', () => {
 
   it('uses the current profile role when a fresh role is required', async () => {
     const user = { id: 'admin-1', email: 'admin@example.test', app_metadata: {} };
-    const { supabase } = setupAuth({ initialUser: user });
+    const { databaseClient } = setupAuth({ initialUser: user });
 
     const result = await verifyAuth(
       new Request('http://localhost/api/admin/test', {
@@ -147,7 +153,7 @@ describe('auth-utils', () => {
       { requireFreshRole: true },
     );
 
-    expect(supabase.from).toHaveBeenCalledWith('users');
+    expect(databaseClient.from).toHaveBeenCalledWith('users');
     expect(result.role).toBe('manager');
   });
 

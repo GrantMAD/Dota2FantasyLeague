@@ -48,6 +48,27 @@ export function getSupabaseServerClient(): ReturnType<typeof createSupabaseServe
 }
 
 /**
+ * Create an isolated client for token verification and refresh operations.
+ * Auth refresh writes a session onto its client, so it must not share the
+ * privileged database client's auth state across server requests.
+ */
+export function createSupabaseAuthClient(): ReturnType<typeof createSupabaseServerClient> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serverKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url) {
+    throw new Error('Missing Supabase environment variable: NEXT_PUBLIC_SUPABASE_URL');
+  }
+  if (!serverKey) {
+    throw new Error(
+      'Missing Supabase environment variable: SUPABASE_SERVICE_ROLE_KEY. The auth client requires this key.'
+    );
+  }
+
+  return createSupabaseServerClient(url, serverKey);
+}
+
+/**
  * Execute a database query with error handling
  */
 export async function executeQuery<T>(

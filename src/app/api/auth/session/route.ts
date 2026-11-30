@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSupabaseServerClient } from '@/lib/db/supabase-server';
+import { createSupabaseAuthClient } from '@/lib/db/supabase-server';
 
 /**
  * GET /api/auth/session
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const supabase = getSupabaseServerClient();
+    const supabase = createSupabaseAuthClient();
     const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
 
     if (error || !data.session) {

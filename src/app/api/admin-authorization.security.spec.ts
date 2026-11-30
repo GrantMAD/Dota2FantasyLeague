@@ -7,6 +7,12 @@ const mockFrom = jest.fn();
 const mockCreateClient = jest.fn();
 
 jest.mock('@/lib/db/supabase-server', () => ({
+  createSupabaseAuthClient: () => ({
+    auth: {
+      getClaims: mockGetClaims,
+      refreshSession: jest.fn(),
+    },
+  }),
   getSupabaseServerClient: () => mockSupabaseServer(),
 }));
 

@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { getSupabaseServerClient } from '@/lib/db/supabase-server';
+import { createSupabaseAuthClient, getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { aggregatePlayerGameweekBreakdowns } from '@/lib/player-gameweek-breakdown';
 import { getEquivalentProviderIds, getRelatedPlayerIds } from '@/lib/jobs/player-identity';
@@ -28,18 +28,18 @@ async function getServerUserId(): Promise<string | null> {
     // Nothing at all → unauthenticated
     if (!token && !refreshToken) return null;
 
-    const supabase = getSupabaseServerClient();
+    const authClient = createSupabaseAuthClient();
 
     // Try the access token first
     if (token) {
-      const { data, error } = await supabase.auth.getUser(token);
+      const { data, error } = await authClient.auth.getUser(token);
       if (!error && data.user?.id) return data.user.id;
     }
 
     // Access token missing or expired — try refreshing via the refresh token
     if (refreshToken) {
       const rt: string = refreshToken;
-      const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession({
+      const { data: refreshed, error: refreshError } = await authClient.auth.refreshSession({
         refresh_token: rt,
       });
       if (!refreshError && refreshed.user?.id) return refreshed.user.id;

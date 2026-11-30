@@ -4,7 +4,7 @@
  * Helper functions for checking authentication and authorization
  */
 
-import { getSupabaseServerClient } from '@/lib/db/supabase-server';
+import { createSupabaseAuthClient, getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { recordRefreshedAuthTokens } from '@/lib/auth-token-context';
 export { applyRefreshedTokens, withAuthTokenPersistence } from '@/lib/auth-token-context';
 
@@ -67,11 +67,11 @@ export async function verifyAuth(
     } as AuthError;
   }
 
-  const supabase = getSupabaseServerClient();
+  const authClient = createSupabaseAuthClient();
 
   // Verify the signed JWT claims locally when the project uses asymmetric keys.
   // Supabase falls back to server verification for symmetric signing keys.
-  const claimsResult = token ? await supabase.auth.getClaims(token) : null;
+  const claimsResult = token ? await authClient.auth.getClaims(token) : null;
   let data = claimsResult?.data ?? null;
   let error = claimsResult?.error ?? null;
 
@@ -79,11 +79,11 @@ export async function verifyAuth(
   let refreshedRefreshToken: string | undefined;
 
   if ((!token || error || !data?.claims) && refreshToken) {
-    const refreshed = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+    const refreshed = await authClient.auth.refreshSession({ refresh_token: refreshToken });
     if (refreshed.data.session?.access_token) {
       refreshedAccessToken = refreshed.data.session.access_token;
       refreshedRefreshToken = refreshed.data.session.refresh_token ?? undefined;
-      const verified = await supabase.auth.getClaims(refreshed.data.session.access_token);
+      const verified = await authClient.auth.getClaims(refreshed.data.session.access_token);
       data = verified.data;
       error = verified.error;
     } else {
@@ -114,7 +114,7 @@ export async function verifyAuth(
       : undefined;
 
   if (options.requireFreshRole) {
-    const { data: userProfile, error: profileError } = await supabase.from('users')
+    const { data: userProfile, error: profileError } = await getSupabaseServerClient().from('users')
       .select('role')
       .eq('id', claims.sub)
       .maybeSingle();
