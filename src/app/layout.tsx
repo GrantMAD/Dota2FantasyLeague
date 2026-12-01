@@ -7,6 +7,7 @@ import { TourTriggerButton } from "@/components/TourTriggerButton";
 import { TourOverlays } from "@/components/TourOverlays";
 import { TelemetryPageTracker } from "@/components/TelemetryPageTracker";
 import { TourProvider } from "@/context/TourContext";
+import { HeaderDataProvider } from "@/context/HeaderDataContext";
 import { ToastProvider } from "@/components/Toast/ToastContext";
 import { ToastContainer } from "@/components/Toast/ToastContainer";
 import "./globals.css";
@@ -54,15 +55,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ThemeProvider>
           <SessionProvider>
             <ToastProvider>
-              <TourProvider>
-                {children}
-                <Suspense fallback={null}>
-                  <TelemetryPageTracker />
-                  <TourTriggerButton />
-                  <TourOverlays />
-                </Suspense>
-              </TourProvider>
-              <ToastContainer />
+              <HeaderDataProvider>
+                <TourProvider>
+                  {children}
+                  <Suspense fallback={null}>
+                    <TelemetryPageTracker />
+                    <TourTriggerButton />
+                    <TourOverlays />
+                  </Suspense>
+                </TourProvider>
+                <ToastContainer />
+              </HeaderDataProvider>
             </ToastProvider>
           </SessionProvider>
         </ThemeProvider>
