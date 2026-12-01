@@ -134,12 +134,40 @@ describe('GET /api/notifications filtering and pagination', () => {
     expect(secondBody.nextCursor).toBeNull();
   });
 
+  it('supports oldest-first unread pagination with an ascending cursor', async () => {
+    notificationRows = [
+      { id: 14, type: 'deadline_reminder', created_at: '2026-10-13T12:00:00.000Z' },
+      { id: 15, type: 'deadline_reminder', created_at: '2026-10-13T12:00:00.000Z' },
+    ];
+    const firstResponse = await GET(makeRequest('?category=unread&limit=1&order=asc'));
+    const firstBody = await firstResponse.json();
+    const firstQuery = mockBuilders.find((builder) => !builder.countQuery);
+
+    expect(firstResponse.status).toBe(200);
+    expect(firstQuery?.eq).toHaveBeenCalledWith('is_read', false);
+    expect(firstQuery?.order).toHaveBeenNthCalledWith(1, 'created_at', { ascending: true });
+    expect(firstQuery?.order).toHaveBeenNthCalledWith(2, 'id', { ascending: true });
+    expect(firstBody.notifications[0].id).toBe(14);
+
+    mockBuilders.length = 0;
+    notificationRows = [];
+    const cursor = encodeURIComponent(firstBody.nextCursor as string);
+    const secondResponse = await GET(makeRequest(`?category=unread&limit=1&order=asc&cursor=${cursor}`));
+    const secondQuery = mockBuilders.find((builder) => !builder.countQuery);
+
+    expect(secondResponse.status).toBe(200);
+    expect(secondQuery?.or).toHaveBeenCalledWith(
+      'created_at.gt.2026-10-13T12:00:00.000Z,and(created_at.eq.2026-10-13T12:00:00.000Z,id.gt.14)'
+    );
+  });
+
   it.each([
     '?category=unknown',
     '?limit=0',
     '?limit=1.5',
     '?limit=101',
     '?cursor=not-a-cursor',
+    '?order=random',
   ])('rejects invalid query parameters: %s', async (query) => {
     const response = await GET(makeRequest(query));
 

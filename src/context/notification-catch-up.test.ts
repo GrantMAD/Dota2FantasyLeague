@@ -1,0 +1,66 @@
+import { buildNotificationCatchUpQueue } from './notification-catch-up';
+import type { HeaderNotification } from '@/components/header-types';
+
+function notification(id: number, createdAt: string, isRead = false): HeaderNotification {
+  return {
+    id,
+    type: 'deadline',
+    title: `Notification ${id}`,
+    message: `Message ${id}`,
+    is_read: isRead,
+    created_at: createdAt,
+  };
+}
+
+describe('buildNotificationCatchUpQueue', () => {
+  it('orders unread notifications oldest first and omits read notifications', () => {
+    const queue = buildNotificationCatchUpQueue([
+      notification(3, '2026-10-03T00:00:00.000Z'),
+      notification(2, '2026-10-02T00:00:00.000Z', true),
+      notification(1, '2026-10-01T00:00:00.000Z'),
+    ], 2);
+
+    expect(queue).toEqual([
+      { kind: 'notification', notification: notification(1, '2026-10-01T00:00:00.000Z') },
+      { kind: 'notification', notification: notification(3, '2026-10-03T00:00:00.000Z') },
+    ]);
+  });
+
+  it('uses the final toast for a view-remaining summary when backlog exceeds the cap', () => {
+    const queue = buildNotificationCatchUpQueue(
+      Array.from({ length: 5 }, (_, index) =>
+        notification(index + 1, `2026-10-0${index + 1}T00:00:00.000Z`)),
+      8,
+    );
+
+    expect(queue).toHaveLength(5);
+    expect(queue.slice(0, 4).map((entry) => entry.kind)).toEqual([
+      'notification',
+      'notification',
+      'notification',
+      'notification',
+    ]);
+    expect(queue[4]).toEqual({ kind: 'remaining' });
+  });
+
+  it('counts fetched unread records when the server count is stale or lower', () => {
+    const queue = buildNotificationCatchUpQueue(
+      Array.from({ length: 7 }, (_, index) =>
+        notification(index + 1, `2026-10-0${index + 1}T00:00:00.000Z`)),
+      2,
+    );
+
+    expect(queue).toHaveLength(5);
+    expect(queue[4]).toEqual({ kind: 'remaining' });
+  });
+
+  it('uses notification IDs to order entries with identical timestamps', () => {
+    const queue = buildNotificationCatchUpQueue([
+      notification(8, '2026-10-01T00:00:00.000Z'),
+      notification(4, '2026-10-01T00:00:00.000Z'),
+    ], 2);
+
+    expect(queue.map((entry) => entry.kind === 'notification' ? entry.notification.id : null))
+      .toEqual([4, 8]);
+  });
+});

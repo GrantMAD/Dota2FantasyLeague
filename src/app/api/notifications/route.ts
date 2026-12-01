@@ -69,6 +69,11 @@ async function getHandler(request: NextRequest) {
     }
     const category = rawCategory as NotificationCategory;
     const unreadOnly = searchParams.get('unreadOnly') === 'true' || category === 'unread';
+    const rawOrder = searchParams.get('order') ?? 'desc';
+    if (rawOrder !== 'asc' && rawOrder !== 'desc') {
+      return NextResponse.json({ error: 'Order must be asc or desc.' }, { status: 400 });
+    }
+    const ascending = rawOrder === 'asc';
     const rawLimit = searchParams.get('limit') ?? '30';
     const parsedLimit = Number(rawLimit);
     if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
@@ -86,8 +91,8 @@ async function getHandler(request: NextRequest) {
       .from('user_notifications')
       .select('id, type, title, message, is_read, created_at, metadata')
       .eq('user_id', user.userId)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false });
+      .order('created_at', { ascending })
+      .order('id', { ascending });
 
     if (unreadOnly) query.eq('is_read', false);
     const categoryTypes = notificationTypesByCategory[category];
@@ -95,7 +100,8 @@ async function getHandler(request: NextRequest) {
       query.in('type', categoryTypes);
     }
     if (cursor) {
-      query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`);
+      const operator = ascending ? 'gt' : 'lt';
+      query.or(`created_at.${operator}.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.${operator}.${cursor.id})`);
     }
     query.limit(limit + 1);
 

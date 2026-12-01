@@ -66,14 +66,6 @@ function NotificationsPageContent() {
   const [error, setError] = useState<string | null>(null);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NotificationCategory>(initialCategory);
-  const [pushPermission, setPushPermission] = useState<NotificationPermission | 'unsupported'>(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
-    return window.Notification.permission;
-  });
-  const [pushPromptDismissed, setPushPromptDismissed] = useState(() => {
-    if (typeof window === 'undefined') return true;
-    return window.localStorage.getItem('notifications-push-prompt-dismissed') === '1';
-  });
   const paginationController = useRef<AbortController | null>(null);
   const categoryCache = useRef(new Map<NotificationCategory, NotificationCategoryCacheEntry>());
 
@@ -239,28 +231,6 @@ function NotificationsPageContent() {
       const msg = requestError instanceof Error ? requestError.message : 'Failed to clear read notifications';
       setError(msg);
       toast.error('Action Failed', msg);
-    }
-  };
-
-  const handleEnablePushNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    try {
-      const permission = await window.Notification.requestPermission();
-      setPushPermission(permission);
-      if (permission === 'granted') {
-        toast.success('Notifications enabled', 'Browser notifications are enabled for this device.');
-      } else if (permission === 'denied') {
-        toast.info('Notifications blocked', 'You can re-enable browser notifications from your browser settings.');
-      }
-    } catch {
-      toast.error('Action Failed', 'Could not request browser notification permission.');
-    }
-  };
-
-  const dismissPushPrompt = () => {
-    setPushPromptDismissed(true);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('notifications-push-prompt-dismissed', '1');
     }
   };
 
@@ -642,19 +612,6 @@ function NotificationsPageContent() {
           );
         })}
       </div>
-
-      {!pushPromptDismissed && pushPermission === 'default' && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-[var(--text-primary)]">Enable browser notifications</p>
-            <p className="text-xs text-[var(--text-secondary)]">Get deadline and match alerts even when this tab is closed.</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void handleEnablePushNotifications()} className="rounded-lg bg-cyan-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400">Enable</button>
-            <button type="button" onClick={dismissPushPrompt} className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]">Not now</button>
-          </div>
-        </div>
-      )}
 
       {error && (
         <div role="alert" className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-800 dark:text-rose-200">

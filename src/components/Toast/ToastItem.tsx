@@ -74,6 +74,21 @@ export function ToastItem({ toast, isExiting }: ToastItemProps) {
               {toast.message}
             </p>
           )}
+          {toast.action && (
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  toast.action?.onClick();
+                } finally {
+                  handleDismiss();
+                }
+              }}
+              className="mt-2 text-xs font-semibold text-cyan-300 underline underline-offset-2 hover:text-cyan-200"
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
 
         {/* Dismiss Button */}
