@@ -190,19 +190,30 @@ test.describe('uncovered fantasy workflows', () => {
 
     await page.goto('/leagues');
     await page.getByRole('button', { name: 'Create League' }).click();
+    const createDialog = page.getByRole('dialog', { name: 'Create a League' });
+    const createButton = page.getByRole('button', { name: 'Create League', exact: true }).last();
+    await expect(createButton).toBeDisabled();
     await page.getByLabel('League Name').fill('Test Fantasy Cup');
     await page.getByLabel('Description').fill('A league for testing');
-    await page.getByRole('button', { name: 'Create League', exact: true }).last().click();
-    await expect(page.getByText('Test Fantasy Cup')).toBeVisible();
+    await expect(createButton).toBeEnabled();
+    const createRequest = page.waitForRequest((request) =>
+      request.url().includes('/api/leagues') && request.method() === 'POST');
+    await createButton.click();
+    const request = await createRequest;
+    await expect(createDialog).toBeHidden();
+    await expect(page.getByText('League Created')).toBeVisible();
+    expect(request.postDataJSON()).toMatchObject({ name: 'Test Fantasy Cup' });
   });
 
   test('leagues join form validates and joins with an invite code', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
+    let joinRequest: unknown;
     await page.route('**/api/leagues', async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ leagues: [], lastRecalculatedAt: null }) });
       } else {
+        joinRequest = route.request().postDataJSON();
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -229,14 +240,19 @@ test.describe('uncovered fantasy workflows', () => {
 
     await page.goto('/leagues');
     await page.getByRole('button', { name: 'Join with Code' }).click();
+    const joinButton = page.getByRole('button', { name: 'Join League', exact: true });
+    await expect(joinButton).toBeDisabled();
     await page.getByRole('textbox', { name: 'Invite Code' }).fill('rival');
-    await page.getByRole('button', { name: 'Join League', exact: true }).click();
+    await expect(joinButton).toBeEnabled();
+    await joinButton.click();
     await expect(page.getByRole('dialog', { name: 'Join by Invite Code' }).getByText('Successfully joined Rival Cup!')).toBeVisible();
+    expect(joinRequest).toEqual({ action: 'join', inviteCode: 'RIVAL' });
   });
 
   test('transfer rejects a role mismatch before submission', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
+    let transferRequestCount = 0;
     await page.route('**/api/fantasy/transfer-context', async (route) => {
       await route.fulfill({
         status: 200,
@@ -272,6 +288,10 @@ test.describe('uncovered fantasy workflows', () => {
         });
       }
     });
+    await page.route('**/api/fantasy/transfer', async (route) => {
+      transferRequestCount += 1;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
     await signIn(page);
 
     await page.goto('/transfers');
@@ -279,6 +299,170 @@ test.describe('uncovered fantasy workflows', () => {
     await page.getByRole('row').filter({ hasText: 'Carry One' }).getByTitle('In your squad').click();
     await expect(page.getByText('Role mismatch')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm Transfer' })).toBeDisabled();
+    expect(transferRequestCount).toBe(0);
+  });
+
+  test('transfer market pagination loads the next page and updates its player rows', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    const makePlayer = (id: number, name: string) => ({
+      id,
+      name,
+      in_game_name: name,
+      primary_role: 'Carry',
+      current_price: 10,
+      recent_points: 12,
+      gameweek_points: 8,
+      profile_image_url: null,
+      professional_teams: { name: 'Test Team' },
+    });
+    const ownedPlayers = Array.from({ length: 8 }, (_, index) =>
+      makePlayer(index + 1, `Owned Player ${index + 1}`));
+    const marketPlayers = Array.from({ length: 21 }, (_, index) =>
+      makePlayer(index + 100, `Market Player ${index + 1}`));
+    const requestedOffsets: string[] = [];
+
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: ownedPlayers.map((player) => player.id),
+          ownedPlayers,
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has('ids')) {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: ownedPlayers }) });
+        return;
+      }
+
+      const offset = url.searchParams.get('offset') ?? '0';
+      requestedOffsets.push(offset);
+      const start = Number(offset);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: marketPlayers.slice(start, start + 20), total: marketPlayers.length }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/transfers');
+    await expect(page.getByText('Market Player 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('Market Player 21', { exact: true })).toHaveCount(0);
+
+    const nextPageRequest = page.waitForRequest((request) =>
+      request.url().includes('/api/players?') &&
+      new URL(request.url()).searchParams.get('offset') === '20');
+    await page.getByRole('button', { name: 'Next →' }).click();
+    await nextPageRequest;
+
+    await expect(page.getByText('Market Player 21', { exact: true })).toBeVisible();
+    await expect(page.getByText('Market Player 1', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '← Previous' })).toBeEnabled();
+    expect(requestedOffsets).toContain('20');
+  });
+
+  test('notifications load more results, deduplicate overlapping records, and end pagination', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    const createdAt = new Date().toISOString();
+    const firstNotification = {
+      id: 501,
+      type: 'league_activity',
+      title: 'First notification',
+      message: 'First page item',
+      is_read: false,
+      created_at: createdAt,
+      metadata: { league_id: 9 },
+    };
+    const duplicateNotification = { ...firstNotification };
+    const nextNotification = {
+      ...firstNotification,
+      id: 502,
+      title: 'Second notification',
+      message: 'Second page item',
+    };
+    let cursorRequestCount = 0;
+
+    await page.route('**/api/notifications?*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('cursor') === 'page-2') {
+        cursorRequestCount += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            notifications: [duplicateNotification, nextNotification],
+            unreadCount: 2,
+            nextCursor: null,
+          }),
+        });
+        return;
+      }
+      if (url.searchParams.get('category') === 'all') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            notifications: [firstNotification],
+            unreadCount: 2,
+            nextCursor: 'page-2',
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ notifications: [], unreadCount: 0, nextCursor: null }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/notifications');
+    await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+    await expect(page.getByText('First notification', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Load more notifications' }).click();
+
+    await expect(page.getByText('Second notification', { exact: true })).toBeVisible();
+    await expect(page.getByText('First notification', { exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Load more notifications' })).toHaveCount(0);
+    expect(cursorRequestCount).toBe(1);
+  });
+
+  test('mobile navigation and league dialog remain usable in a phone viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+    await page.goto('/leagues');
+
+    await page.getByRole('button', { name: 'Create League' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create a League' });
+    await expect(dialog).toBeVisible();
+    const dialogBox = await dialog.boundingBox();
+    expect(dialogBox).not.toBeNull();
+    if (!dialogBox) throw new Error('League dialog has no visible bounding box.');
+    expect(dialogBox.x).toBeGreaterThanOrEqual(0);
+    expect(dialogBox.y).toBeGreaterThanOrEqual(0);
+    expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(390);
+    expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(844);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByRole('button', { name: 'Toggle mobile menu' }).click();
+    const mobileDrawer = page.locator('[aria-label="Mobile navigation drawer"]');
+    await expect(mobileDrawer).toHaveAttribute('aria-hidden', 'false');
+    await mobileDrawer.getByRole('link', { name: /Transfers/ }).click();
+    await expect(page).toHaveURL(/\/transfers$/);
+    await expect(mobileDrawer).toHaveAttribute('aria-hidden', 'true');
   });
 });
 
@@ -318,7 +502,9 @@ test.describe('admin UI', () => {
   test('admin observability renders degraded health and refreshes', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page, { role: 'admin' });
+    let observabilityRequests = 0;
     await page.route('**/api/admin/observability', async (route) => {
+      observabilityRequests += 1;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -346,42 +532,63 @@ test.describe('admin UI', () => {
     await expect(page.getByText('System health:', { exact: false })).toBeVisible();
     await expect(page.getByText(/System health:\s*Degraded/)).toBeVisible();
     await expect(page.getByText('Provider timeout')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await expect.poll(() => observabilityRequests).toBe(2);
   });
 
   test('admin issue reports filters and updates a report status', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page, { role: 'admin' });
+    let currentStatus = 'new';
+    const requestedStatuses: string[] = [];
+    let patchBody: { report_id?: number; status?: string; resolution_note?: string } | null = null;
     await page.route('**/api/admin/issue-reports**', async (route) => {
       if (route.request().method() === 'PATCH') {
+        const requestBody = route.request().postDataJSON() as {
+          report_id?: number;
+          status?: string;
+          resolution_note?: string;
+        };
+        patchBody = requestBody;
+        currentStatus = requestBody.status ?? currentStatus;
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            report: { id: 12, status: 'resolved' },
+            report: { id: 12, status: currentStatus, resolution_note: requestBody.resolution_note },
             status_changed: true,
           }),
         });
       } else {
+        const url = new URL(route.request().url());
+        const statusFilter = url.searchParams.get('status') ?? 'all';
+        requestedStatuses.push(statusFilter);
+        const visible = statusFilter === 'all' || statusFilter === currentStatus;
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            reports: [{
+            reports: visible ? [{
               id: 12,
               user_id: e2eManager.id,
               title: 'Dashboard layout issue',
               description: 'The panel overlaps on mobile.',
               category: 'ui',
               impact: 'medium',
-              status: 'open',
+              severity: 'medium',
+              status: currentStatus,
               resolution_note: null,
               reporter_name: 'E2E Manager',
+              reporter: { id: e2eManager.id, username: 'e2e-manager', display_name: 'E2E Manager' },
+              page_url: null,
               screenshot_url: null,
+              resolved_at: null,
               created_at: '2026-11-29T12:00:00Z',
               updated_at: '2026-11-29T12:00:00Z',
-            }],
+            }] : [],
             history: [],
-            total: 1,
+            total: visible ? 1 : 0,
           }),
         });
       }
@@ -391,5 +598,20 @@ test.describe('admin UI', () => {
     await page.goto('/admin/issue-reports');
     await expect(page.getByRole('heading', { name: 'Issue reports' })).toBeVisible();
     await expect(page.getByText('Dashboard layout issue')).toBeVisible();
+    await page.getByLabel('Status').first().selectOption('new');
+    await expect.poll(() => requestedStatuses).toContain('new');
+
+    await page.getByLabel('Update status').selectOption('resolved');
+    await page.getByLabel('Resolution or progress note').fill('Verified the fix in production.');
+    await page.getByRole('button', { name: 'Save update' }).click();
+
+    await expect(page.getByText('Status updated')).toBeVisible();
+    await expect(page.getByText('No issue reports match these filters.')).toBeVisible();
+    expect(patchBody).toEqual({
+      report_id: 12,
+      status: 'resolved',
+      resolution_note: 'Verified the fix in production.',
+    });
+    expect(requestedStatuses).toContain('new');
   });
 });

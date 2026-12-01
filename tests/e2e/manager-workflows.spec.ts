@@ -56,6 +56,20 @@ async function installFallbackRoutes(page: Page) {
       body: JSON.stringify({ events: [], gameweek: null, updates: [] }),
     });
   });
+  await page.route('**/api/data/freshness?*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, lastUpdated: new Date().toISOString(), freshness: 'fresh' }),
+    });
+  });
+  await page.route('**/api/matches?*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ matches: [], pagination: { page: 1, limit: 6, total: 0, totalPages: 1 } }),
+    });
+  });
 }
 
 async function signIn(page: Page) {
@@ -104,7 +118,7 @@ function lineupContext(isLocked = false, targetGameweekId = 12, withinTwoHours =
 }
 
 test.describe('manager fantasy workflows', () => {
-  test('assigns a starting five, sets captaincy, and saves the lineup', async ({ page }) => {
+  test('rejects duplicate lineup assignments and saves a valid starting five', async ({ page }) => {
     const savedLineup: { gameweekId?: number; lineup?: unknown[] } = {};
     await installFallbackRoutes(page);
     await page.route('**/api/fantasy/context*', async (route) => {
@@ -126,13 +140,16 @@ test.describe('manager fantasy workflows', () => {
     await signIn(page);
 
     await page.goto('/lineups');
+    await expect(page.getByRole('button', { name: 'Save Lineup' })).toBeDisabled();
     await page.locator('#lineup-gameweek').selectOption('13');
     await expect(page.getByText('Planning ahead · this lineup is saved separately for Gameweek 13.')).toBeVisible();
     await page.locator('#lineup-carry').selectOption('1');
+    await page.locator('#lineup-support').selectOption('4');
+    await page.locator('#lineup-hard_support').selectOption('4');
+    await expect(page.getByText('Cannot Assign Player')).toBeVisible();
+    await page.locator('#lineup-hard_support').selectOption('5');
     await page.locator('#lineup-mid').selectOption('2');
     await page.locator('#lineup-offlane').selectOption('3');
-    await page.locator('#lineup-support').selectOption('4');
-    await page.locator('#lineup-hard_support').selectOption('5');
     await page.getByLabel('Captain · 2x points').selectOption('1');
     await page.getByLabel('Vice-Captain · backup').selectOption('2');
     await expect(page.getByLabel('Captain', { exact: true })).toBeVisible();
@@ -159,6 +176,43 @@ test.describe('manager fantasy workflows', () => {
       expect.objectContaining({ playerId: 4, slot: 'support' }),
       expect.objectContaining({ playerId: 5, slot: 'hard_support' }),
     ]));
+  });
+
+  test('shows an error and keeps the lineup editable when the save request fails', async ({ page }) => {
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(lineupContext(false, 13, true)),
+      });
+    });
+    await page.route('**/api/fantasy/lineup', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Test lineup save failure' }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/lineups');
+    await page.locator('#lineup-gameweek').selectOption('13');
+    await page.locator('#lineup-carry').selectOption('1');
+    await page.locator('#lineup-mid').selectOption('2');
+    await page.locator('#lineup-offlane').selectOption('3');
+    await page.locator('#lineup-support').selectOption('4');
+    await page.locator('#lineup-hard_support').selectOption('5');
+    await page.getByLabel('Captain · 2x points').selectOption('1');
+    await page.getByLabel('Vice-Captain · backup').selectOption('2');
+    await page.getByRole('button', { name: 'Save Lineup' }).click();
+    await page.getByRole('dialog', { name: 'Deadline approaching' })
+      .getByRole('button', { name: 'Save Lineup' }).click();
+
+    await expect(page.getByText('Lineup Not Saved')).toBeVisible();
+    await expect(page.getByText('Test lineup save failure')).toBeVisible();
+    await expect(page.locator('#lineup-carry')).toBeEnabled();
+    await expect(page.getByText('Lineup Saved')).toHaveCount(0);
   });
 
   test('keeps lineup editing disabled after the gameweek deadline', async ({ page }) => {

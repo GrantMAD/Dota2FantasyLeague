@@ -38,6 +38,21 @@ test.describe('manager sign-in core flow', () => {
       });
     });
 
+    await page.route('**/api/data/freshness?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, lastUpdated: new Date().toISOString(), freshness: 'fresh' }),
+      });
+    });
+    await page.route('**/api/matches?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ matches: [], pagination: { page: 1, limit: 6, total: 0, totalPages: 1 } }),
+      });
+    });
+
     await page.goto('/login');
     await page.getByLabel('Email').fill(e2eManager.email);
     await page.getByRole('textbox', { name: 'Password' }).fill('E2E-only-password');

@@ -145,7 +145,7 @@ export async function installManagerShellMocks(page: Page, options: {
     });
   });
 
-  await page.route('**/api/data/freshness/**', async (route) => {
+  await page.route('**/api/data/freshness?*', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
