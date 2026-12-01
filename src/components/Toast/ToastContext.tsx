@@ -12,6 +12,7 @@ export interface ToastAction {
 export interface ToastOptions {
   action?: ToastAction;
   onDismiss?: () => void;
+  stackPosition?: 'top' | 'bottom';
 }
 
 export interface Toast {
@@ -21,6 +22,7 @@ export interface Toast {
   message?: string;
   duration?: number; // 0 means persistent (e.g. for loading toasts)
   action?: ToastAction;
+  stackPosition?: 'top' | 'bottom';
 }
 
 interface ToastContextValue {
@@ -87,11 +89,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         : Math.random().toString(36).substring(2, 9);
 
       const toastDuration = duration !== undefined ? duration : (type === 'loading' ? 0 : DEFAULT_DURATION);
-      const newToast: Toast = { id, type, title, message, duration: toastDuration, action: options?.action };
+      const newToast: Toast = {
+        id,
+        type,
+        title,
+        message,
+        duration: toastDuration,
+        action: options?.action,
+        stackPosition: options?.stackPosition,
+      };
       if (options?.onDismiss) onDismissRef.current.set(id, options.onDismiss);
 
       setToasts((current) => {
-        const next = [newToast, ...current];
+        const next = newToast.stackPosition === 'bottom'
+          ? [...current, newToast]
+          : [newToast, ...current];
         const protectedCount = next.filter((toast) => toast.action || onDismissRef.current.has(toast.id)).length;
         const regularLimit = Math.max(0, 3 - protectedCount);
         let regularCount = 0;

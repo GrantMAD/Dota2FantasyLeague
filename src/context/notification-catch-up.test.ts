@@ -1,4 +1,8 @@
-import { buildNotificationCatchUpQueue } from './notification-catch-up';
+import {
+  buildNotificationCatchUpQueue,
+  getNotificationToastsToEvict,
+  shouldStartNotificationCatchUp,
+} from './notification-catch-up';
 import type { HeaderNotification } from '@/components/header-types';
 
 function notification(id: number, createdAt: string, isRead = false): HeaderNotification {
@@ -24,6 +28,22 @@ describe('buildNotificationCatchUpQueue', () => {
       { kind: 'notification', notification: notification(1, '2026-10-01T00:00:00.000Z') },
       { kind: 'notification', notification: notification(3, '2026-10-03T00:00:00.000Z') },
     ]);
+  });
+
+  describe('shouldStartNotificationCatchUp', () => {
+    it('starts once for each signed-in account and does not restart for repeated auth events', () => {
+      expect(shouldStartNotificationCatchUp('user-1', null)).toBe(true);
+      expect(shouldStartNotificationCatchUp('user-1', 'user-1')).toBe(false);
+      expect(shouldStartNotificationCatchUp('user-2', 'user-1')).toBe(true);
+      expect(shouldStartNotificationCatchUp(null, null)).toBe(false);
+    });
+  });
+
+  describe('getNotificationToastsToEvict', () => {
+    it('keeps three visible and evicts the oldest before appending a fourth', () => {
+      expect(getNotificationToastsToEvict(['first', 'second'])).toEqual([]);
+      expect(getNotificationToastsToEvict(['first', 'second', 'third'])).toEqual(['first']);
+    });
   });
 
   it('uses the final toast for a view-remaining summary when backlog exceeds the cap', () => {

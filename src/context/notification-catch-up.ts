@@ -5,6 +5,22 @@ export type NotificationCatchUpEntry =
   | { kind: 'remaining' };
 
 export const MAX_NOTIFICATION_CATCH_UP_TOASTS = 5;
+export const MAX_VISIBLE_NOTIFICATION_TOASTS = 3;
+
+export function shouldStartNotificationCatchUp(
+  userId: string | null,
+  catchUpStartedForUserId: string | null,
+): boolean {
+  return userId !== null && userId !== catchUpStartedForUserId;
+}
+
+export function getNotificationToastsToEvict<T>(
+  visibleToasts: T[],
+  maxVisible = MAX_VISIBLE_NOTIFICATION_TOASTS,
+): T[] {
+  const overflow = Math.max(0, visibleToasts.length + 1 - maxVisible);
+  return visibleToasts.slice(0, overflow);
+}
 
 export function buildNotificationCatchUpQueue(
   notifications: HeaderNotification[],

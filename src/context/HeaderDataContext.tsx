@@ -21,6 +21,8 @@ import {
 } from '@/components/header-types';
 import {
   buildNotificationCatchUpQueue,
+  getNotificationToastsToEvict,
+  shouldStartNotificationCatchUp,
   type NotificationCatchUpEntry,
 } from './notification-catch-up';
 
@@ -68,11 +70,13 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const notificationRequestId = useRef(0);
   const activeNotificationUserId = useRef<string | null>(null);
+  const catchUpStartedForUserId = useRef<string | null>(null);
   const notificationToastQueue = useRef<NotificationCatchUpEntry[]>([]);
-  const activeNotificationToast = useRef<{
+  const activeNotificationToasts = useRef<Array<{
     id: string;
     notificationId?: number;
-  } | null>(null);
+  }>>([]);
+  const notificationToastTimer = useRef<number | null>(null);
   const notificationQueueGeneration = useRef(0);
   const seenNotificationIds = useRef(new Set<number>());
   const readDuringCatchUp = useRef(new Set<number>());
@@ -86,16 +90,22 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
     notificationToastQueue.current = notificationToastQueue.current.filter(
       (entry) => entry.kind !== 'notification' || entry.notification.id !== id,
     );
-    if (activeNotificationToast.current?.notificationId === id) {
-      dismissToast(activeNotificationToast.current.id);
-    }
+    const active = activeNotificationToasts.current.find((toast) => toast.notificationId === id);
+    if (!active) return;
+    activeNotificationToasts.current = activeNotificationToasts.current.filter((toast) => toast.id !== active.id);
+    dismissToast(active.id);
   }, [dismissToast]);
 
   const clearNotificationToastQueue = useCallback(() => {
+    notificationQueueGeneration.current += 1;
     notificationToastQueue.current = [];
-    const activeToastId = activeNotificationToast.current?.id;
-    activeNotificationToast.current = null;
-    if (activeToastId) dismissToast(activeToastId);
+    if (notificationToastTimer.current !== null) {
+      window.clearTimeout(notificationToastTimer.current);
+      notificationToastTimer.current = null;
+    }
+    const activeToasts = activeNotificationToasts.current;
+    activeNotificationToasts.current = [];
+    activeToasts.forEach((toast) => dismissToast(toast.id));
   }, [dismissToast]);
 
   const markNotificationRead = useCallback((id: number) => {
@@ -111,12 +121,26 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       current.map((n) => ({ ...n, is_read: true })),
     );
     setUnreadCount(0);
-    notificationQueueGeneration.current += 1;
     catchUpLoading.current = false;
     bufferedRealtimeNotifications.current = [];
     readDuringCatchUp.current.clear();
     clearNotificationToastQueue();
   }, [clearNotificationToastQueue]);
+
+  const notificationActionsRef = useRef({
+    router,
+    showNotificationToast,
+    markNotificationRead,
+    clearNotificationToastQueue,
+  });
+  useEffect(() => {
+    notificationActionsRef.current = {
+      router,
+      showNotificationToast,
+      markNotificationRead,
+      clearNotificationToastQueue,
+    };
+  }, [clearNotificationToastQueue, markNotificationRead, router, showNotificationToast]);
 
   // ── Profile ──────────────────────────────────────────────────────────────
   const loadProfile = useCallback(async () => {
@@ -199,64 +223,94 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
 
   const presentNextNotificationToastRef = useRef<() => void>(() => {});
   const presentNextNotificationToast = useCallback(() => {
-    if (activeNotificationToast.current || notificationToastQueue.current.length === 0) return;
+    if (notificationToastTimer.current !== null || notificationToastQueue.current.length === 0) return;
 
-    const entry = notificationToastQueue.current.shift();
-    if (!entry) return;
-    const generation = notificationQueueGeneration.current;
-    let toastId = '';
-    const onDismiss = () => {
-      if (generation !== notificationQueueGeneration.current) return;
-      if (activeNotificationToast.current?.id === toastId) {
-        activeNotificationToast.current = null;
+    const delay = activeNotificationToasts.current.length === 0 ? 0 : 1000;
+    notificationToastTimer.current = window.setTimeout(() => {
+      notificationToastTimer.current = null;
+      const entry = notificationToastQueue.current.shift();
+      if (!entry) return;
+      const generation = notificationQueueGeneration.current;
+      const [oldestToast] = getNotificationToastsToEvict(activeNotificationToasts.current);
+      if (oldestToast) {
+        activeNotificationToasts.current = activeNotificationToasts.current
+          .filter((toast) => toast.id !== oldestToast.id);
       }
-      window.setTimeout(() => presentNextNotificationToastRef.current(), 0);
-    };
 
-    if (entry.kind === 'remaining') {
-      toastId = showNotificationToast(
-        'More unread notifications',
-        'Open your notification list to review the remaining unread notifications.',
-        7000,
-        {
+      const displayEntry = () => {
+        if (generation !== notificationQueueGeneration.current) return;
+        const {
+          router: activeRouter,
+          showNotificationToast: showToast,
+          markNotificationRead: markRead,
+          clearNotificationToastQueue: clearQueue,
+        } = notificationActionsRef.current;
+        let toastId = '';
+        const onDismiss = () => {
+          if (generation !== notificationQueueGeneration.current) return;
+          activeNotificationToasts.current = activeNotificationToasts.current
+            .filter((toast) => toast.id !== toastId);
+        };
+        const options = { onDismiss, stackPosition: 'bottom' as const };
+
+        if (entry.kind === 'remaining') {
+          toastId = showToast(
+            'More unread notifications',
+            'Open your notification list to review the remaining unread notifications.',
+            7000,
+            {
+              ...options,
+              action: {
+                label: 'View remaining',
+                onClick: () => {
+                  clearQueue();
+                  activeRouter.push('/notifications?category=unread');
+                },
+              },
+            },
+          );
+          activeNotificationToasts.current.push({ id: toastId });
+          presentNextNotificationToastRef.current();
+          return;
+        }
+
+        const notification = entry.notification;
+        toastId = showToast(notification.title, notification.message, 7000, {
+          ...options,
           action: {
-            label: 'View remaining',
-            onClick: () => router.push('/notifications?category=unread'),
+            label: 'Open',
+            onClick: () => {
+              activeRouter.push(notificationHref(notification));
+              if (notification.is_read) return;
+              void (async () => {
+                try {
+                  const response = await fetchWithAuth(`/api/notifications/${notification.id}/read`, {
+                    method: 'PUT',
+                  });
+                  if (!response.ok) {
+                    throw new Error(`Mark notification read failed (${response.status}).`);
+                  }
+                  markRead(notification.id);
+                  window.dispatchEvent(new Event('fantasy:whats-new-refresh'));
+                } catch (error) {
+                  console.error('Failed to mark notification read after opening its toast:', error);
+                }
+              })();
+            },
           },
-          onDismiss,
-        },
-      );
-      activeNotificationToast.current = { id: toastId };
-      return;
-    }
+        });
+        activeNotificationToasts.current.push({ id: toastId, notificationId: notification.id });
+        presentNextNotificationToastRef.current();
+      };
 
-    const notification = entry.notification;
-    toastId = showNotificationToast(notification.title, notification.message, 7000, {
-      action: {
-        label: 'Open',
-        onClick: () => {
-          router.push(notificationHref(notification));
-          if (notification.is_read) return;
-          void (async () => {
-            try {
-              const response = await fetchWithAuth(`/api/notifications/${notification.id}/read`, {
-                method: 'PUT',
-              });
-              if (!response.ok) {
-                throw new Error(`Mark notification read failed (${response.status}).`);
-              }
-              markNotificationRead(notification.id);
-              window.dispatchEvent(new Event('fantasy:whats-new-refresh'));
-            } catch (error) {
-              console.error('Failed to mark notification read after opening its toast:', error);
-            }
-          })();
-        },
-      },
-      onDismiss,
-    });
-    activeNotificationToast.current = { id: toastId, notificationId: notification.id };
-  }, [markNotificationRead, router, showNotificationToast]);
+      if (oldestToast) {
+        dismissToast(oldestToast.id);
+        window.setTimeout(displayEntry, 200);
+      } else {
+        displayEntry();
+      }
+    }, delay);
+  }, [dismissToast]);
 
   useEffect(() => {
     presentNextNotificationToastRef.current = presentNextNotificationToast;
@@ -273,7 +327,6 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
     };
 
     const resetNotificationToastQueue = () => {
-      notificationQueueGeneration.current += 1;
       seenNotificationIds.current.clear();
       readDuringCatchUp.current.clear();
       bufferedRealtimeNotifications.current = [];
@@ -285,7 +338,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       if (notification.is_read || seenNotificationIds.current.has(notification.id)) return;
       seenNotificationIds.current.add(notification.id);
       notificationToastQueue.current.push({ kind: 'notification', notification });
-      presentNextNotificationToast();
+      presentNextNotificationToastRef.current();
     };
 
     const loadNotificationCatchUp = async (userId: string, generation: number) => {
@@ -323,7 +376,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
           ...buildNotificationCatchUpQueue(uniqueNotifications, totalUnread),
         );
         catchUpLoading.current = false;
-        presentNextNotificationToast();
+        presentNextNotificationToastRef.current();
       } catch (error) {
         if (
           disposed ||
@@ -389,8 +442,13 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
                 notificationToastQueue.current = notificationToastQueue.current.filter(
                   (entry) => entry.kind !== 'notification' || entry.notification.id !== notification.id,
                 );
-                if (activeNotificationToast.current?.notificationId === notification.id) {
-                  dismissToast(activeNotificationToast.current.id);
+                const active = activeNotificationToasts.current.find(
+                  (toast) => toast.notificationId === notification.id,
+                );
+                if (active) {
+                  activeNotificationToasts.current = activeNotificationToasts.current
+                    .filter((toast) => toast.id !== active.id);
+                  dismissToast(active.id);
                 }
               }
               void loadNotifications();
@@ -415,6 +473,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
 
       if (event === 'SIGNED_OUT') {
         activeNotificationUserId.current = null;
+        catchUpStartedForUserId.current = null;
         resetNotificationToastQueue();
         clearNotifications();
         subscribeToUser(null);
@@ -426,14 +485,18 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       const userId = session?.user.id ?? null;
       if (userId !== activeNotificationUserId.current) {
         activeNotificationUserId.current = userId;
+        catchUpStartedForUserId.current = null;
         clearNotifications();
+        resetNotificationToastQueue();
       }
-      resetNotificationToastQueue();
       subscribeToUser(userId);
       if (userId) {
-        catchUpLoading.current = true;
-        const generation = notificationQueueGeneration.current;
-        void loadNotificationCatchUp(userId, generation);
+        if (shouldStartNotificationCatchUp(userId, catchUpStartedForUserId.current)) {
+          catchUpStartedForUserId.current = userId;
+          catchUpLoading.current = true;
+          const generation = notificationQueueGeneration.current;
+          void loadNotificationCatchUp(userId, generation);
+        }
         void loadNotifications();
       }
     });
@@ -443,8 +506,10 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
       if (channel) void supabase.removeChannel(channel);
       resetNotificationToastQueue();
+      activeNotificationUserId.current = null;
+      catchUpStartedForUserId.current = null;
     };
-  }, [clearNotificationToastQueue, dismissToast, loadNotifications, presentNextNotificationToast]);
+  }, [clearNotificationToastQueue, dismissToast, loadNotifications]);
 
   // ── Helpers exposed to consumers ─────────────────────────────────────────
   const updateProfile = useCallback((update: Partial<HeaderProfile>) => {
