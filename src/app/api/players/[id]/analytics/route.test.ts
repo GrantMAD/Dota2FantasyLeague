@@ -21,449 +21,150 @@ jest.mock('@/lib/premium', () => ({
   canUsePremiumFeature: (...args: unknown[]) => mockCanUsePremiumFeature(...args),
 }));
 
-// ─── helpers ────────────────────────────────────────────────────────────────
-
-function makeRequest(playerId = '42') {
-  return new NextRequest(`http://localhost:3000/api/players/${playerId}/analytics`);
-}
-
-interface MockQueryBuilder {
+interface MockQuery {
   select: jest.Mock;
   eq: jest.Mock;
   in: jest.Mock;
   order: jest.Mock;
   limit: jest.Mock;
   maybeSingle: jest.Mock;
+  then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => Promise<unknown>;
 }
 
-function makeQueryBuilder(overrides: Partial<MockQueryBuilder> = {}): MockQueryBuilder {
-  const builder: MockQueryBuilder = {
-    select: jest.fn(),
-    eq: jest.fn(),
-    in: jest.fn(),
-    order: jest.fn(),
-    limit: jest.fn(),
-    maybeSingle: jest.fn(),
-    ...overrides,
-  };
-  builder.select.mockReturnValue(builder);
-  builder.eq.mockReturnValue(builder);
-  builder.in.mockReturnValue(builder);
-  builder.order.mockReturnValue(builder);
-  builder.limit.mockReturnValue(builder);
-  return builder;
+function makeQuery(data: unknown, error: unknown = null): MockQuery {
+  const query = {} as MockQuery;
+  query.select = jest.fn().mockReturnValue(query);
+  query.eq = jest.fn().mockReturnValue(query);
+  query.in = jest.fn().mockReturnValue(query);
+  query.order = jest.fn().mockReturnValue(query);
+  query.limit = jest.fn().mockReturnValue(query);
+  query.maybeSingle = jest.fn().mockResolvedValue({ data, error });
+  query.then = (resolve, reject) => Promise.resolve({ data, error }).then(resolve, reject);
+  return query;
 }
 
-// ─── test suite ─────────────────────────────────────────────────────────────
+const ownPerformances = [
+  { id: 1, gameweek_id: 99, fantasy_points_breakdown: { total_points: 10 } },
+  { id: 2, gameweek_id: 99, fantasy_points_breakdown: [{ total_points: 12 }] },
+  { id: 3, gameweek_id: 100, fantasy_points_breakdown: { total_points: 30 } },
+  { id: 4, gameweek_id: 98, fantasy_points_breakdown: null },
+];
+const rolePerformances = [
+  { player_id: 42, gameweek_id: 99, fantasy_points_breakdown: { total_points: 10 } },
+  { player_id: 42, gameweek_id: 99, fantasy_points_breakdown: { total_points: 12 } },
+  { player_id: 7, gameweek_id: 99, fantasy_points_breakdown: { total_points: 16 } },
+  { player_id: 42, gameweek_id: 100, fantasy_points_breakdown: { total_points: 30 } },
+  { player_id: 7, gameweek_id: 100, fantasy_points_breakdown: { total_points: 10 } },
+];
 
-describe('GET /api/players/:id/analytics — Finding 2: Scoped breakdown query', () => {
+function configureSupabase(options?: {
+  performanceError?: unknown;
+  priceError?: unknown;
+  roleError?: unknown;
+  gameweekError?: unknown;
+  gameweeks?: Array<{ id: number }>;
+}) {
+  const profileQuery = makeQuery({ is_premium: true, subscription_tier: 'pro' });
+  const gameweeksQuery = makeQuery(options?.gameweeks ?? [{ id: 100 }, { id: 99 }, { id: 98 }], options?.gameweekError);
+  const playerQuery = makeQuery({ primary_role: 'Carry' });
+  const ownPerformanceQuery = makeQuery(ownPerformances, options?.performanceError);
+  const rolePerformanceQuery = makeQuery(rolePerformances, options?.roleError);
+  const pricesQuery = makeQuery([
+    { gameweek_id: 99, price: 6 },
+    { gameweek_id: 100, price: 6.5 },
+  ], options?.priceError);
+  let performanceQueryIndex = 0;
+  const from = jest.fn((table: string) => {
+    if (table === 'users') return profileQuery;
+    if (table === 'gameweeks') return gameweeksQuery;
+    if (table === 'professional_players') return playerQuery;
+    if (table === 'player_performances') {
+      performanceQueryIndex += 1;
+      return performanceQueryIndex === 1 ? ownPerformanceQuery : rolePerformanceQuery;
+    }
+    if (table === 'player_prices') return pricesQuery;
+    throw new Error(`Unexpected table: ${table}`);
+  });
+  mockSupabaseServer.mockReturnValue({ from });
+  return { from, gameweeksQuery, ownPerformanceQuery, rolePerformanceQuery, pricesQuery };
+}
+
+function request(playerId = '42') {
+  return new NextRequest(`http://localhost:3000/api/players/${playerId}/analytics`);
+}
+
+describe('GET /api/players/:id/analytics', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockVerifyAuth.mockResolvedValue({ userId: 'user-1', email: 'test@example.test' });
     mockCanUsePremiumFeature.mockReturnValue(true);
   });
 
-  // ── Finding 2 core fix ───────────────────────────────────────────────────
+  it('uses the latest completed gameweeks, sums match scores, excludes incomplete gameweeks, and calculates role delta', async () => {
+    const queries = configureSupabase();
 
-  it('queries fantasy_points_breakdown only for the player\'s own performance IDs, not the whole table', async () => {
-    const capturedInValues: number[] = [];
+    const response = await GET(request(), { params: Promise.resolve({ id: '42' }) });
 
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({
-      data: [
-        { id: 101, gameweek_id: 1 },
-        { id: 102, gameweek_id: 2 },
-      ],
-      error: null,
-    });
-
-    const breakdownBuilderFinal = {
-      select: jest.fn().mockReturnThis(),
-      in: jest.fn().mockImplementation((_col: string, ids: number[]) => {
-        capturedInValues.push(...ids);
-        return Promise.resolve({
-          data: [
-            { performance_id: 101, total_points: 30 },
-            { performance_id: 102, total_points: 25 },
-          ],
-          error: null,
-        });
-      }),
-    };
-
-    const pricesBuilder = makeQueryBuilder();
-    pricesBuilder.limit.mockResolvedValue({ data: [], error: null });
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      if (table === 'player_performances') return performancesBuilder;
-      if (table === 'fantasy_points_breakdown') return breakdownBuilderFinal;
-      if (table === 'player_prices') return pricesBuilder;
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('42'), { params: Promise.resolve({ id: '42' }) });
     expect(response.status).toBe(200);
-
-    // The breakdown was queried with .in('performance_id', [101, 102]) NOT the full table
-    expect(capturedInValues).toEqual(expect.arrayContaining([101, 102]));
-    expect(capturedInValues).toHaveLength(2);
+    const { analytics } = await response.json();
+    expect(queries.gameweeksQuery.in).toHaveBeenCalledWith('status', ['closed', 'locked']);
+    expect(queries.gameweeksQuery.order).toHaveBeenCalledWith('id', { ascending: false });
+    expect(queries.gameweeksQuery.limit).toHaveBeenCalledWith(50);
+    expect(queries.ownPerformanceQuery.in).toHaveBeenCalledWith('gameweek_id', [100, 99, 98]);
+    expect(queries.rolePerformanceQuery.eq).toHaveBeenCalledWith('professional_players.primary_role', 'Carry');
+    expect(analytics).toMatchObject({
+      gameweeks: 2,
+      form: [22, 30],
+      latestPoints: 30,
+      latestPrice: 6.5,
+      priceChange: 0.5,
+      role: 'Carry',
+      roleAverage: 19.5,
+      roleDelta: 6.5,
+    });
   });
 
-  it('returns correct points from the scoped breakdown map', async () => {
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({
-      data: [
-        { id: 201, gameweek_id: 3 },
-        { id: 202, gameweek_id: 4 },
-      ],
-      error: null,
-    });
+  it('returns an empty analytics result if there are no completed gameweeks', async () => {
+    const queries = configureSupabase({ gameweeks: [] });
 
-    const breakdownBuilderFinal = {
-      select: jest.fn().mockReturnThis(),
-      in: jest.fn().mockResolvedValue({
-        data: [
-          { performance_id: 201, total_points: 42 },
-          { performance_id: 202, total_points: 17 },
-        ],
-        error: null,
-      }),
-    };
+    const response = await GET(request(), { params: Promise.resolve({ id: '42' }) });
 
-    const pricesBuilder = makeQueryBuilder();
-    pricesBuilder.limit.mockResolvedValue({
-      data: [
-        { gameweek_id: 4, price: 9.0 },
-        { gameweek_id: 3, price: 8.5 },
-      ],
-      error: null,
-    });
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      if (table === 'player_performances') return performancesBuilder;
-      if (table === 'fantasy_points_breakdown') return breakdownBuilderFinal;
-      if (table === 'player_prices') return pricesBuilder;
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('7'), { params: Promise.resolve({ id: '7' }) });
     expect(response.status).toBe(200);
-
-    const json = await response.json();
-    expect(json.playerId).toBe(7);
-    expect(json.analytics.matches).toBe(2);
-    // bestPoints should reflect 42 (not 0 from a missed global lookup)
-    expect(json.analytics.bestPoints).toBe(42);
-    // averagePoints = (42 + 17) / 2 = 29.5
-    expect(json.analytics.averagePoints).toBe(29.5);
-    // latestPoints = 17 (last sample)
-    expect(json.analytics.latestPoints).toBe(17);
-    // latestPrice = 9.0
-    expect(json.analytics.latestPrice).toBe(9);
-    // Prices are matched by gameweek, not by the order returned from the database.
-    expect(json.analytics.priceChange).toBe(0.5);
+    await expect(response.json()).resolves.toMatchObject({
+      analytics: { gameweeks: 0, form: [], roleAverage: null },
+    });
+    expect(queries.ownPerformanceQuery.in).not.toHaveBeenCalled();
   });
 
-  it('does not shift prices onto a different gameweek when price history has a gap', async () => {
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({
-      data: [
-        { id: 401, gameweek_id: 3 },
-        { id: 402, gameweek_id: 4 },
-      ],
-      error: null,
-    });
+  it('rejects invalid player IDs before querying player data', async () => {
+    configureSupabase();
 
-    const breakdownBuilderFinal = {
-      select: jest.fn().mockReturnThis(),
-      in: jest.fn().mockResolvedValue({
-        data: [
-          { performance_id: 401, total_points: 12 },
-          { performance_id: 402, total_points: 21 },
-        ],
-        error: null,
-      }),
-    };
+    const response = await GET(request('not-a-player'), { params: Promise.resolve({ id: 'not-a-player' }) });
 
-    const pricesBuilder = makeQueryBuilder();
-    pricesBuilder.limit.mockResolvedValue({
-      data: [{ gameweek_id: 4, price: 9.5 }],
-      error: null,
-    });
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    mockSupabaseServer.mockReturnValue({
-      from: jest.fn((table: string) => {
-        if (table === 'users') return profileBuilder;
-        if (table === 'player_performances') return performancesBuilder;
-        if (table === 'fantasy_points_breakdown') return breakdownBuilderFinal;
-        if (table === 'player_prices') return pricesBuilder;
-        throw new Error(`Unexpected table: ${table}`);
-      }),
-    });
-
-    const response = await GET(makeRequest('7'), { params: Promise.resolve({ id: '7' }) });
-    expect(response.status).toBe(200);
-
-    const json = await response.json();
-    expect(json.analytics.latestPrice).toBe(9.5);
-    expect(json.analytics.priceChange).toBe(0);
-    expect(json.analytics.form).toEqual([12, 21]);
+    expect(response.status).toBe(400);
   });
 
-  // ── Empty performances guard ─────────────────────────────────────────────
-
-  it('skips the breakdown query entirely when the player has no performances', async () => {
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({ data: [], error: null });
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    const pricesBuilder = makeQueryBuilder();
-    pricesBuilder.limit.mockResolvedValue({ data: [], error: null });
-
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      if (table === 'player_performances') return performancesBuilder;
-      if (table === 'player_prices') return pricesBuilder;
-      // fantasy_points_breakdown must NOT be queried at all
-      if (table === 'fantasy_points_breakdown') {
-        throw new Error('fantasy_points_breakdown must not be queried when there are no performances');
-      }
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('99'), { params: Promise.resolve({ id: '99' }) });
-    expect(response.status).toBe(200);
-
-    const json = await response.json();
-    expect(json.analytics.matches).toBe(0);
-    expect(json.analytics.bestPoints).toBe(0);
-    expect(json.analytics.averagePoints).toBe(0);
-  });
-
-  // ── Breakdown query error handling ───────────────────────────────────────
-
-  it('returns 500 when the breakdown query fails', async () => {
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({
-      data: [{ id: 301, gameweek_id: 5 }],
-      error: null,
-    });
-
-    const breakdownBuilderFinal = {
-      select: jest.fn().mockReturnThis(),
-      in: jest.fn().mockResolvedValue({
-        data: null,
-        error: { message: 'DB error', code: '500' },
-      }),
-    };
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    const pricesBuilder = makeQueryBuilder();
-    pricesBuilder.limit.mockResolvedValue({ data: [], error: null });
-
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      if (table === 'player_performances') return performancesBuilder;
-      if (table === 'fantasy_points_breakdown') return breakdownBuilderFinal;
-      if (table === 'player_prices') return pricesBuilder;
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('5'), { params: Promise.resolve({ id: '5' }) });
-    expect(response.status).toBe(500);
-
-    const json = await response.json();
-    expect(json.error).toBe('Failed to load player analytics.');
-  });
-
-  // ── Performance query error handling ────────────────────────────────────
-
-  it('returns 500 when the player_performances query fails', async () => {
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({
-      data: null,
-      error: { message: 'Connection timeout', code: '504' },
-    });
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      if (table === 'player_performances') return performancesBuilder;
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('5'), { params: Promise.resolve({ id: '5' }) });
-    expect(response.status).toBe(500);
-
-    const json = await response.json();
-    expect(json.error).toBe('Failed to load player analytics.');
-  });
-
-  // ── Premium gate ─────────────────────────────────────────────────────────
-
-  it('returns 403 for non-premium users', async () => {
+  it('returns 403 when the user does not have Premium access', async () => {
     mockCanUsePremiumFeature.mockReturnValue(false);
+    const profileQuery = makeQuery({ is_premium: false, subscription_tier: null });
+    mockSupabaseServer.mockReturnValue({ from: jest.fn(() => profileQuery) });
 
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: false, subscription_tier: null },
-      error: null,
-    });
+    const response = await GET(request(), { params: Promise.resolve({ id: '42' }) });
 
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('1'), { params: Promise.resolve({ id: '1' }) });
     expect(response.status).toBe(403);
-
-    const json = await response.json();
-    expect(json.error).toMatch(/premium/i);
   });
 
-  // ── Query proportionality ─────────────────────────────────────────────────
+  it.each([
+    ['gameweeks', { gameweekError: { message: 'gameweek read failed' } }],
+    ['player performances', { performanceError: { message: 'performance read failed' } }],
+    ['role benchmark', { roleError: { message: 'role read failed' } }],
+    ['prices', { priceError: { message: 'price read failed' } }],
+  ])('returns an explicit failure when %s cannot be loaded', async (_label, options) => {
+    configureSupabase(options);
 
-  it('passes exactly the correct performance IDs to the breakdown query with no extras', async () => {
-    const capturedIds: number[] = [];
+    const response = await GET(request(), { params: Promise.resolve({ id: '42' }) });
 
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({
-      data: [
-        { id: 501, gameweek_id: 1 },
-        { id: 502, gameweek_id: 2 },
-        { id: 503, gameweek_id: 3 },
-      ],
-      error: null,
-    });
-
-    const breakdownBuilderFinal = {
-      select: jest.fn().mockReturnThis(),
-      in: jest.fn().mockImplementation((_col: string, ids: number[]) => {
-        capturedIds.push(...ids);
-        return Promise.resolve({
-          data: ids.map((id) => ({ performance_id: id, total_points: 10 })),
-          error: null,
-        });
-      }),
-    };
-
-    const pricesBuilder = makeQueryBuilder();
-    pricesBuilder.limit.mockResolvedValue({ data: [], error: null });
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      if (table === 'player_performances') return performancesBuilder;
-      if (table === 'fantasy_points_breakdown') return breakdownBuilderFinal;
-      if (table === 'player_prices') return pricesBuilder;
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('77'), { params: Promise.resolve({ id: '77' }) });
-    expect(response.status).toBe(200);
-
-    // Exactly the 3 performance IDs from this player — no global scan
-    expect(capturedIds).toHaveLength(3);
-    expect(capturedIds).toEqual(expect.arrayContaining([501, 502, 503]));
-  });
-
-  // ── Missing breakdown entry returns 0 (graceful default) ─────────────────
-
-  it('defaults to 0 points when a performance ID is absent from the breakdown result', async () => {
-    const performancesBuilder = makeQueryBuilder();
-    performancesBuilder.limit.mockResolvedValue({
-      data: [
-        { id: 601, gameweek_id: 1 },
-        { id: 602, gameweek_id: 2 }, // no breakdown entry for this one
-      ],
-      error: null,
-    });
-
-    const breakdownBuilderFinal = {
-      select: jest.fn().mockReturnThis(),
-      in: jest.fn().mockResolvedValue({
-        data: [
-          { performance_id: 601, total_points: 35 },
-          // 602 deliberately absent
-        ],
-        error: null,
-      }),
-    };
-
-    const pricesBuilder = makeQueryBuilder();
-    pricesBuilder.limit.mockResolvedValue({ data: [], error: null });
-
-    const profileBuilder = makeQueryBuilder();
-    profileBuilder.maybeSingle.mockResolvedValue({
-      data: { is_premium: true, subscription_tier: 'pro' },
-      error: null,
-    });
-
-    const mockFrom = jest.fn((table: string) => {
-      if (table === 'users') return profileBuilder;
-      if (table === 'player_performances') return performancesBuilder;
-      if (table === 'fantasy_points_breakdown') return breakdownBuilderFinal;
-      if (table === 'player_prices') return pricesBuilder;
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    mockSupabaseServer.mockReturnValue({ from: mockFrom });
-
-    const response = await GET(makeRequest('12'), { params: Promise.resolve({ id: '12' }) });
-    expect(response.status).toBe(200);
-
-    const json = await response.json();
-    // bestPoints = 35 (from perf 601); perf 602 defaults to 0
-    expect(json.analytics.bestPoints).toBe(35);
-    // averagePoints = (35 + 0) / 2 = 17.5
-    expect(json.analytics.averagePoints).toBe(17.5);
-    expect(json.analytics.matches).toBe(2);
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: 'Failed to load player analytics.' });
   });
 });

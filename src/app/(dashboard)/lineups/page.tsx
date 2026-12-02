@@ -687,7 +687,7 @@ export default function LineupsPage() {
         <div className="flex items-start gap-2.5 text-sm text-[var(--text-secondary)]">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" aria-hidden="true" />
           <span>
-            Fixture difficulty is a form estimate from opponent win rate in up to 10 recent completed matches, not a prediction. Ratings range from 1 (easiest) to 5 (hardest); at least 5 results are required.
+            Historical opponent form uses win rate from up to 10 recent completed matches; it is not a prediction of the upcoming fixture. A rating of 1 indicates very weak recent form and 5 very strong recent form. At least 5 results are required.
           </span>
         </div>
         {fixtureLoading && <span role="status">Loading selected-gameweek fixtures…</span>}

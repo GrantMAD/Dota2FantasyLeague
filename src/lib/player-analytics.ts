@@ -9,6 +9,37 @@ export interface PlayerAnalyticsOptions {
   role?: string | null;
 }
 
+export interface PerformanceScoreRow {
+  player_id: number;
+  gameweek_id: number;
+  fantasy_points_breakdown: { total_points: number | null } | { total_points: number | null }[] | null;
+}
+
+export function aggregateCompletedGameweekScores(rows: PerformanceScoreRow[]): Map<string, number> {
+  const totals = new Map<string, { points: number; performances: number; scoredPerformances: number }>();
+
+  for (const row of rows) {
+    const key = `${row.player_id}:${row.gameweek_id}`;
+    const aggregate = totals.get(key) ?? { points: 0, performances: 0, scoredPerformances: 0 };
+    aggregate.performances += 1;
+    const breakdown = Array.isArray(row.fantasy_points_breakdown)
+      ? row.fantasy_points_breakdown[0]
+      : row.fantasy_points_breakdown;
+    const points = Number(breakdown?.total_points);
+    if (breakdown?.total_points !== null && breakdown?.total_points !== undefined && Number.isFinite(points)) {
+      aggregate.points += points;
+      aggregate.scoredPerformances += 1;
+    }
+    totals.set(key, aggregate);
+  }
+
+  return new Map(
+    Array.from(totals.entries())
+      .filter(([, aggregate]) => aggregate.performances === aggregate.scoredPerformances)
+      .map(([key, aggregate]) => [key, aggregate.points]),
+  );
+}
+
 export function buildPlayerAnalytics(
   samples: PlayerAnalyticsSample[],
   options?: PlayerAnalyticsOptions,
@@ -25,7 +56,7 @@ export function buildPlayerAnalytics(
     : undefined;
   const form = orderedSamples.slice(-5).map((sample) => sample.points);
 
-  // Floor (10th percentile / minimum realistic outcome) and Ceiling (90th percentile / peak upside)
+  // Empirical 10th and 90th percentile scores from the available gameweek samples.
   let floor = 0;
   let ceiling = 0;
   let volatility = 'Medium';
@@ -54,13 +85,13 @@ export function buildPlayerAnalytics(
     }
   }
 
-  // Smarter weighted projection: 50% last 3 games form, 30% last 5 games form, 20% season average
-  let projectedPoints = averagePoints;
+  // Historical form estimate: 50% last 3 gameweeks, 30% last 5, 20% all available gameweeks.
+  let formEstimatePoints = averagePoints;
   if (form.length > 0) {
     const last3 = form.slice(-3);
     const avgLast3 = last3.reduce((sum, v) => sum + v, 0) / last3.length;
     const avgLast5 = form.reduce((sum, v) => sum + v, 0) / form.length;
-    projectedPoints = avgLast3 * 0.5 + avgLast5 * 0.3 + averagePoints * 0.2;
+    formEstimatePoints = avgLast3 * 0.5 + avgLast5 * 0.3 + averagePoints * 0.2;
   }
 
   // Role relative differential (+/- vs average for that position)
@@ -68,7 +99,7 @@ export function buildPlayerAnalytics(
   const roleDelta = roleAverage !== null ? Number((averagePoints - roleAverage).toFixed(2)) : null;
 
   return {
-    matches: orderedSamples.length,
+    gameweeks: orderedSamples.length,
     averagePoints: Number(averagePoints.toFixed(2)),
     latestPoints: latest?.points ?? 0,
     latestPrice: latestPricedSample?.price ?? 0,
@@ -77,7 +108,7 @@ export function buildPlayerAnalytics(
       (previousPricedSample?.price ?? latestPricedSample?.price ?? 0)
     ).toFixed(2)),
     form,
-    projectedPoints: Number(projectedPoints.toFixed(2)),
+    formEstimatePoints: Number(formEstimatePoints.toFixed(2)),
     bestPoints: Math.max(0, ...points),
     floor,
     ceiling,

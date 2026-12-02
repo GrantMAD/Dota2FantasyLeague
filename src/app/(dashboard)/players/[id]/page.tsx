@@ -12,13 +12,13 @@ import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useToast } from '@/components/Toast';
 
 type PlayerAnalytics = {
-  matches: number;
+  gameweeks: number;
   averagePoints: number;
   latestPoints: number;
   latestPrice: number;
   priceChange: number;
   form: number[];
-  projectedPoints: number;
+  formEstimatePoints: number;
   bestPoints: number;
   floor?: number;
   ceiling?: number;
@@ -563,14 +563,14 @@ export default function PlayerDetailPage() {
                {analyticsLoading ? (
                   <div className="animate-pulse h-8 w-14 bg-[var(--surface-raised)] rounded mx-auto" />
                ) : analytics ? (
-                  <span className="text-amber-400">{analytics.projectedPoints.toFixed(1)}</span>
+                  <span className="text-amber-400">{analytics.formEstimatePoints.toFixed(1)}</span>
                ) : isPremium === false ? (
                   <span className="text-[var(--text-muted)] text-xl" title="Upgrade to Premium">🔒</span>
                ) : (
                   <span className="text-[var(--text-muted)]">—</span>
                )}
             </div>
-            {analytics && <div className="text-[10px] text-cyan-400 font-medium mt-1">proj. next GW</div>}
+            {analytics && <div className="text-[10px] text-cyan-400 font-medium mt-1">historical form estimate</div>}
          </div>
       </div>
 
@@ -613,8 +613,8 @@ export default function PlayerDetailPage() {
               <div className="mb-6 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div>
-                    <span className="text-xs text-[var(--text-muted)] font-bold uppercase tracking-wider">Outcome Range &amp; Volatility</span>
-                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">Floor (10th percentile) vs Peak Ceiling (90th percentile)</p>
+                    <span className="text-xs text-[var(--text-muted)] font-bold uppercase tracking-wider">Historical Score Range &amp; Volatility</span>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">Observed 10th and 90th percentile scores from completed gameweeks.</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
@@ -651,8 +651,8 @@ export default function PlayerDetailPage() {
                       <span className="font-bold text-[var(--text-primary)]">{(analytics.floor ?? 0).toFixed(1)} pts</span>
                     </div>
                     <div className="text-center">
-                      <span className="text-[10px] text-cyan-600 dark:text-cyan-400 block uppercase font-sans font-bold">Projected</span>
-                      <span className="font-extrabold text-cyan-600 dark:text-cyan-300">{analytics.projectedPoints.toFixed(1)} pts</span>
+                      <span className="text-[10px] text-cyan-600 dark:text-cyan-400 block uppercase font-sans font-bold">Form estimate</span>
+                      <span className="font-extrabold text-cyan-600 dark:text-cyan-300">{analytics.formEstimatePoints.toFixed(1)} pts</span>
                     </div>
                     <div className="text-right">
                       <span className="text-[10px] text-[var(--text-muted)] block uppercase font-sans">Ceiling</span>
@@ -667,7 +667,7 @@ export default function PlayerDetailPage() {
                 <div className="mb-6">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs text-[var(--text-muted)] font-semibold uppercase tracking-wider">Last {analytics.form.length} Gameweeks — Form</span>
-                    <span className="text-xs text-[var(--text-secondary)] font-mono">{analytics.matches} match{analytics.matches !== 1 ? 'es' : ''} tracked</span>
+                    <span className="text-xs text-[var(--text-secondary)] font-mono">{analytics.gameweeks} completed gameweek{analytics.gameweeks !== 1 ? 's' : ''} tracked</span>
                   </div>
                   <div className="flex items-end gap-1.5 h-16 bg-[var(--surface-raised)] border border-[var(--border)] rounded-xl px-3 py-2">
                     {analytics.form.map((pts, i) => {
@@ -689,7 +689,7 @@ export default function PlayerDetailPage() {
               {/* 4 Stat Metrics */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] p-4 text-center">
-                  <div className="text-xs text-[var(--text-muted)] font-semibold uppercase mb-1.5">Avg / Match</div>
+                  <div className="text-xs text-[var(--text-muted)] font-semibold uppercase mb-1.5">Avg / Gameweek</div>
                   <div className="text-xl font-bold text-[var(--text-primary)] font-mono">{analytics.averagePoints.toFixed(1)}</div>
                   {analytics.roleDelta !== null && analytics.roleDelta !== undefined && (
                     <div className={`text-[10px] font-semibold mt-1 ${
@@ -700,12 +700,12 @@ export default function PlayerDetailPage() {
                   )}
                 </div>
                 <div className="rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] p-4 text-center">
-                  <div className="text-xs text-[var(--text-muted)] font-semibold uppercase mb-1.5">Season Best</div>
+                  <div className="text-xs text-[var(--text-muted)] font-semibold uppercase mb-1.5">Recent Best</div>
                   <div className="text-xl font-bold text-amber-600 dark:text-amber-400 font-mono">{analytics.bestPoints.toFixed(1)}</div>
                 </div>
                 <div className="rounded-xl bg-cyan-500/10 border border-cyan-500/30 p-4 text-center">
-                  <div className="text-xs text-cyan-700 dark:text-cyan-300 font-semibold uppercase mb-1.5">Projected Next GW</div>
-                  <div className="text-xl font-bold text-cyan-700 dark:text-cyan-200 font-mono">{analytics.projectedPoints.toFixed(1)}</div>
+                  <div className="text-xs text-cyan-700 dark:text-cyan-300 font-semibold uppercase mb-1.5">Historical Form Estimate</div>
+                  <div className="text-xl font-bold text-cyan-700 dark:text-cyan-200 font-mono">{analytics.formEstimatePoints.toFixed(1)}</div>
                 </div>
                 <div className="rounded-xl bg-[var(--surface-raised)] border border-[var(--border)] p-4 text-center">
                   <div className="text-xs text-[var(--text-muted)] font-semibold uppercase mb-1.5">Price Δ</div>

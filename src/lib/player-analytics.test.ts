@@ -1,7 +1,7 @@
-import { buildPlayerAnalytics } from './player-analytics';
+import { aggregateCompletedGameweekScores, buildPlayerAnalytics } from './player-analytics';
 
 describe('buildPlayerAnalytics', () => {
-  it('computes floor, ceiling, volatility, and smart projections', () => {
+  it('computes floor, ceiling, volatility, a historical form estimate, and role delta', () => {
     const samples = [
       { gameweekId: 1, points: 15, price: 5.0 },
       { gameweekId: 2, points: 22, price: 5.2 },
@@ -13,7 +13,7 @@ describe('buildPlayerAnalytics', () => {
 
     const result = buildPlayerAnalytics(samples, { role: 'Carry', roleAverage: 20.0 });
 
-    expect(result.matches).toBe(6);
+    expect(result.gameweeks).toBe(6);
     expect(result.averagePoints).toBe(23);
     expect(result.floor).toBeDefined();
     expect(result.ceiling).toBeDefined();
@@ -23,16 +23,33 @@ describe('buildPlayerAnalytics', () => {
     expect(result.roleAverage).toBe(20.0);
     expect(result.roleDelta).toBe(3.0); // 23 - 20
     expect(result.consistencyRate).toBeGreaterThan(0);
-    expect(result.projectedPoints).toBeGreaterThan(0);
+    expect(result.formEstimatePoints).toBe(25.81);
   });
 
   it('handles empty samples safely', () => {
     const result = buildPlayerAnalytics([]);
-    expect(result.matches).toBe(0);
+    expect(result.gameweeks).toBe(0);
     expect(result.averagePoints).toBe(0);
     expect(result.floor).toBe(0);
     expect(result.ceiling).toBe(0);
     expect(result.roleDelta).toBeNull();
+  });
+});
+
+describe('aggregateCompletedGameweekScores', () => {
+  it('sums match scores by player and gameweek and excludes any incomplete gameweek', () => {
+    const scores = aggregateCompletedGameweekScores([
+      { player_id: 1, gameweek_id: 10, fantasy_points_breakdown: { total_points: 12 } },
+      { player_id: 1, gameweek_id: 10, fantasy_points_breakdown: [{ total_points: 8 }] },
+      { player_id: 1, gameweek_id: 11, fantasy_points_breakdown: { total_points: 30 } },
+      { player_id: 1, gameweek_id: 11, fantasy_points_breakdown: null },
+      { player_id: 2, gameweek_id: 10, fantasy_points_breakdown: { total_points: 7 } },
+    ]);
+
+    expect(scores).toEqual(new Map([
+      ['1:10', 20],
+      ['2:10', 7],
+    ]));
   });
 });
 

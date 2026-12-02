@@ -18,22 +18,22 @@ const features = [
   {
     icon: BarChart3,
     title: 'Floor, Ceiling & Volatility Index',
-    description: '10th and 90th percentile outcome ranges and volatility ratings so you never get caught out by boom-or-bust trap picks.',
+    description: 'Historical 10th and 90th percentile score ranges and volatility ratings, with sample-size context.',
   },
   {
     icon: Target,
-    title: 'Weighted Points Projections',
-    description: 'Dynamic projections factoring 3-gameweek form momentum, 5-week baselines, and position benchmarks.',
+    title: 'Weighted Historical Form Estimate',
+    description: 'A weighted summary of recent completed-gameweek form, not a validated prediction of future points.',
   },
   {
     icon: Flame,
     title: 'Differential Scout & Recommendations',
-    description: 'Uncover low-ownership (&lt;15%) hidden gems outperforming their price bracket to climb past your league rivals.',
+    description: 'Surface low-ownership players and observed form signals when the required ownership and score history is available.',
   },
   {
     icon: LineChart,
     title: 'Position Benchmark (+/- vs Role)',
-    description: 'Accurately evaluate player value by measuring performance deltas against the average for their exact primary role.',
+    description: 'Compare completed-gameweek player scores with the same-period average for their primary role.',
   },
   {
     icon: WandSparkles,
@@ -53,8 +53,8 @@ const comparison = [
   ['Global leaderboard & standings', true],
   ['Basic match stats & box scores', true],
   ['Floor, ceiling & volatility range', false],
-  ['Weighted Next GW projections', false],
-  ['Differential scout & AI transfers', false],
+  ['Weighted historical form estimate', false],
+  ['Data-based player scouting', false],
   ['Role benchmark index (+/- vs position)', false],
   ['Squad & lineup optimiser', false],
 ];

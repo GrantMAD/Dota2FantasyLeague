@@ -42,13 +42,13 @@ type PlayersResponse = { data?: ComparisonPlayer[]; error?: string };
 type MatchesResponse = { matches?: TeamMatch[]; error?: string };
 
 type PlayerAnalytics = {
-  matches: number;
+  gameweeks: number;
   averagePoints: number;
   latestPoints: number;
   latestPrice: number;
   priceChange: number;
   form: number[];
-  projectedPoints: number;
+  formEstimatePoints: number;
   bestPoints: number;
   floor?: number;
   ceiling?: number;
@@ -504,7 +504,7 @@ function PlayerComparisonContent() {
                   ))}
                 </ComparisonRow>
                 {userIsPremium !== null && (
-                  <ComparisonRow label="Projected Next GW">
+                  <ComparisonRow label="Historical Form Estimate">
                     {players.map((player) => {
                       if (!userIsPremium) {
                         return (
@@ -516,7 +516,7 @@ function PlayerComparisonContent() {
                       const a = analyticsMap.get(player.id);
                       return (
                         <td key={player.id} className="p-4.5 font-mono text-sm font-black text-cyan-700 dark:text-cyan-300">
-                          {a ? a.projectedPoints.toFixed(1) : '-'}
+                          {a ? a.formEstimatePoints.toFixed(1) : '-'}
                           <span className="ml-1 font-sans text-xs font-normal text-[var(--text-muted)]">pts</span>
                         </td>
                       );

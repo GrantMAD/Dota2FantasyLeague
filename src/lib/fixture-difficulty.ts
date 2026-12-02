@@ -4,7 +4,7 @@ export interface FixtureDifficultyResult {
   losses: number;
   winRate: number | null;
   rating: number | null;
-  label: 'Very Easy' | 'Easy' | 'Average' | 'Hard' | 'Very Hard' | 'Unknown';
+  label: 'Very Weak Form' | 'Weak Form' | 'Average Form' | 'Strong Form' | 'Very Strong Form' | 'Unknown';
 }
 
 export interface CompletedTeamMatch {
@@ -50,11 +50,11 @@ export function calculateFixtureDifficulty(
         : winRate < 70 ? 4
           : 5;
   const labels: Record<number, FixtureDifficultyResult['label']> = {
-    1: 'Very Easy',
-    2: 'Easy',
-    3: 'Average',
-    4: 'Hard',
-    5: 'Very Hard',
+    1: 'Very Weak Form',
+    2: 'Weak Form',
+    3: 'Average Form',
+    4: 'Strong Form',
+    5: 'Very Strong Form',
   };
 
   return {

@@ -25,10 +25,10 @@ export interface RecommendationItem {
   primary_role: string;
   current_price: number;
   ownership_percentage: number;
-  recommendation_type: 'differential' | 'value_momentum' | 'high_ceiling' | 'consistent_anchor';
+  recommendation_type: 'differential' | 'form_momentum' | 'high_ceiling' | 'consistent_anchor';
   reason: string;
-  confidence: number;
-  projected_points: number;
+  recent_average_points: number;
+  recent_gameweeks: number;
 }
 
 interface DifferentialScoutPanelProps {
@@ -46,6 +46,7 @@ export function DifferentialScoutPanel({
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPremium, setIsPremium] = useState<boolean | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
   const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
   const [lastSelectedPlayer, setLastSelectedPlayer] = useState<RecommendationItem | null>(null);
@@ -66,18 +67,22 @@ export function DifferentialScoutPanel({
         }
 
         if (!res.ok) {
-          setIsPremium(false);
-          setLoading(false);
-          return;
+          throw new Error(`Unable to load player recommendations (${res.status}).`);
         }
 
         const data = await res.json();
-        if (!cancelled && Array.isArray(data.recommendations)) {
+        if (!Array.isArray(data.recommendations)) {
+          throw new Error('Player recommendations were returned in an unexpected format.');
+        }
+        if (!cancelled) {
           setRecommendations(data.recommendations);
           setIsPremium(true);
         }
-      } catch {
-        if (!cancelled) setIsPremium(false);
+      } catch (error: unknown) {
+        if (!cancelled) {
+          setLoadError(error instanceof Error ? error.message : 'Unable to load player recommendations.');
+          setIsPremium(null);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -146,8 +151,8 @@ export function DifferentialScoutPanel({
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)] truncate sm:whitespace-normal">
                 {isCollapsed
-                  ? 'Click to expand AI-analyzed differential targets and projections.'
-                  : 'AI-ranked targets, sub-15% differential gems, and form-momentum picks to outscore league rivals.'}
+                  ? 'Click to view targets based on recorded ownership and recent results.'
+                  : 'Review low-ownership players, recent form, upside, and consistency from completed gameweeks.'}
               </p>
             </div>
           </div>
@@ -169,7 +174,7 @@ export function DifferentialScoutPanel({
               { id: 'all', label: 'All Targets', icon: Sparkles },
               { id: 'differential', label: 'Differentials (<15%)', icon: Flame },
               { id: 'high_ceiling', label: 'High Ceiling', icon: Target },
-              { id: 'value_momentum', label: 'Value Momentum', icon: TrendingUp },
+              { id: 'form_momentum', label: 'Form Momentum', icon: TrendingUp },
               { id: 'consistent_anchor', label: 'Consistent Anchors', icon: Anchor },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -230,6 +235,10 @@ export function DifferentialScoutPanel({
                 <div key={i} className="h-40 rounded-xl bg-[var(--surface-raised)] border border-[var(--border)]" />
               ))}
             </div>
+          ) : loadError ? (
+            <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
+              {loadError}
+            </div>
           ) : isPremium === false ? (
             <div className="p-8 text-center bg-[var(--surface-raised)]/50 rounded-xl border border-dashed border-amber-500/30">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 mb-3">
@@ -239,7 +248,7 @@ export function DifferentialScoutPanel({
                 Unlock Differential Scout &amp; Recommendations
               </h3>
               <p className="mt-1 text-xs text-[var(--text-secondary)] max-w-md mx-auto leading-relaxed">
-                Gain access to AI-analyzed differential gems, projected gameweek output, and category momentum signals to win your private leagues.
+                Review player targets based on recorded ownership and completed-gameweek results.
               </p>
               <div className="mt-5">
                 <Link
@@ -261,7 +270,7 @@ export function DifferentialScoutPanel({
                     ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
                     : rec.recommendation_type === 'high_ceiling'
                       ? 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30'
-                      : rec.recommendation_type === 'value_momentum'
+                      : rec.recommendation_type === 'form_momentum'
                         ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                         : 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30';
 
@@ -270,8 +279,8 @@ export function DifferentialScoutPanel({
                     ? 'Differential'
                     : rec.recommendation_type === 'high_ceiling'
                       ? 'High Ceiling'
-                      : rec.recommendation_type === 'value_momentum'
-                        ? 'Value Momentum'
+                      : rec.recommendation_type === 'form_momentum'
+                        ? 'Form Momentum'
                         : 'Anchor';
 
                 return (
@@ -315,8 +324,8 @@ export function DifferentialScoutPanel({
                           <span className="font-bold text-[var(--text-primary)]">{rec.ownership_percentage}%</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[10px] text-[var(--text-muted)] block font-sans">Projected</span>
-                          <span className="font-bold text-cyan-600 dark:text-cyan-400">{rec.projected_points} pts</span>
+                          <span className="text-[10px] text-[var(--text-muted)] block font-sans">Recent avg ({rec.recent_gameweeks} GWs)</span>
+                          <span className="font-bold text-cyan-600 dark:text-cyan-400">{rec.recent_average_points.toFixed(1)} pts</span>
                         </div>
                       </div>
 

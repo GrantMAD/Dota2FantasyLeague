@@ -82,8 +82,8 @@ describe('GET /api/fantasy/fixture-difficulty', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       ratingsByTeam: {
-        7: { games: 10, wins: 8, winRate: 80, rating: 5, label: 'Very Hard' },
-        8: { games: 10, wins: 3, winRate: 30, rating: 2, label: 'Easy' },
+        7: { games: 10, wins: 8, winRate: 80, rating: 5, label: 'Very Strong Form' },
+        8: { games: 10, wins: 3, winRate: 30, rating: 2, label: 'Weak Form' },
       },
     });
   });

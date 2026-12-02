@@ -16,15 +16,15 @@ export function FixtureDifficultyBadge({ difficulty }: FixtureDifficultyBadgePro
   const rating = difficulty?.rating ?? null;
   const label = difficulty?.label ?? 'Unknown';
   const title = rating === null || difficulty?.winRate === null
-    ? 'Opponent form unavailable: at least five recent completed results are required.'
-    : `Opponent won ${difficulty?.wins} of their last ${difficulty?.games} completed matches (${difficulty?.winRate}%). Difficulty is based on up to ten results; 1 is easiest and 5 is hardest.`;
+    ? 'Historical opponent form unavailable: at least five recent completed results are required.'
+    : `Historical opponent form: ${difficulty?.wins} wins from ${difficulty?.games} completed matches (${difficulty?.winRate}%). Up to ten results are used; this is not a prediction of the upcoming fixture.`;
 
   return (
     <span
       title={title}
       aria-label={rating === null
-        ? 'Fixture difficulty unknown; fewer than five recent completed results'
-        : `Fixture difficulty ${rating} of 5, ${label}; opponent win rate ${difficulty?.winRate}% over ${difficulty?.games} matches`}
+        ? 'Historical opponent form unknown; fewer than five recent completed results'
+        : `Historical opponent form ${rating} of 5, ${label}; win rate ${difficulty?.winRate}% over ${difficulty?.games} matches`}
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
         rating === null
           ? 'border-slate-400/30 bg-slate-400/10 text-slate-600 dark:text-slate-300'

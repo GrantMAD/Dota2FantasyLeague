@@ -22,7 +22,7 @@ describe('calculateFixtureDifficulty', () => {
       losses: 3,
       winRate: 70,
       rating: 5,
-      label: 'Very Hard',
+      label: 'Very Strong Form',
     });
   });
 
@@ -50,16 +50,16 @@ describe('calculateFixtureDifficulty', () => {
       losses: 1,
       winRate: 80,
       rating: 5,
-      label: 'Very Hard',
+      label: 'Very Strong Form',
     });
   });
 
   it.each([
-    [0, 1, 'Very Easy'],
-    [3, 2, 'Easy'],
-    [5, 3, 'Average'],
-    [6, 4, 'Hard'],
-    [7, 5, 'Very Hard'],
+    [0, 1, 'Very Weak Form'],
+    [3, 2, 'Weak Form'],
+    [5, 3, 'Average Form'],
+    [6, 4, 'Strong Form'],
+    [7, 5, 'Very Strong Form'],
   ] as const)('maps %i wins out of ten to rating %i', (wins, rating, label) => {
     const winners = Array.from({ length: 10 }, (_, index) => index < wins ? 7 : 100 + index);
     expect(calculateFixtureDifficulty(7, makeMatches(winners))).toMatchObject({ rating, label });
