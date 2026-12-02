@@ -13,6 +13,7 @@ import {
   Users,
   ChevronDown,
   CheckCheck,
+  Loader2,
 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import type { FriendActivity } from '@/types/friends';
@@ -390,6 +391,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [friendActivities, setFriendActivities] = useState<FriendActivity[]>([]);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+  const [markingCategories, setMarkingCategories] = useState<Set<WhatsNewCategory>>(() => new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -487,16 +489,27 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
       });
   };
 
-  const handleMarkCategoryRead = async (itemsToMark: WhatsNewUpdate[]) => {
+  const handleMarkCategoryRead = async (category: WhatsNewCategory, itemsToMark: WhatsNewUpdate[]) => {
+    if (markingCategories.has(category)) return;
+    setMarkingCategories((current) => new Set(current).add(category));
+
     try {
-      await Promise.all(
-        itemsToMark.map((u) =>
-          fetchWithAuth(`/api/notifications/${u.id}/read`, { method: 'PUT' }).catch(() => null),
-        ),
+      const responses = await Promise.all(
+        itemsToMark.map((u) => fetchWithAuth(`/api/notifications/${u.id}/read`, { method: 'PUT' })),
       );
+      const failedResponse = responses.find((response) => !response.ok);
+      if (failedResponse) {
+        throw new Error(`Mark category notifications read failed (${failedResponse.status}).`);
+      }
       window.dispatchEvent(new Event('fantasy:whats-new-refresh'));
     } catch (error) {
       console.error('Failed to mark category notifications read:', error);
+    } finally {
+      setMarkingCategories((current) => {
+        const next = new Set(current);
+        next.delete(category);
+        return next;
+      });
     }
   };
 
@@ -792,6 +805,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
                   const updatesInGroup = group.items
                     .filter((i): i is { type: 'update'; data: WhatsNewUpdate } => i.type === 'update')
                     .map((i) => i.data);
+                  const isMarkingCategory = markingCategories.has(group.category);
 
                   return (
                     <div key={`group-${group.category}`} className="flex flex-col">
@@ -859,12 +873,16 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  void handleMarkCategoryRead(updatesInGroup);
+                                  void handleMarkCategoryRead(group.category, updatesInGroup);
                                 }}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+                                disabled={isMarkingCategory}
+                                aria-busy={isMarkingCategory}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer disabled:cursor-wait disabled:opacity-60"
                               >
-                                <CheckCheck className="h-3 w-3" />
-                                <span>Mark all {updatesInGroup.length} as read</span>
+                                {isMarkingCategory
+                                  ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                                  : <CheckCheck className="h-3 w-3" aria-hidden="true" />}
+                                <span>{isMarkingCategory ? 'Marking...' : `Mark all ${updatesInGroup.length} as read`}</span>
                               </button>
                             </div>
                           )}

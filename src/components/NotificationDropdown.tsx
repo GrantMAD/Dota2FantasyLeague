@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
-import { Bell, Check, CheckCheck, X } from 'lucide-react';
+import { Bell, Check, CheckCheck, Loader2, X } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import type { HeaderNotification } from './header-types';
 import { notificationHref } from './notification-href';
@@ -139,16 +139,19 @@ export const NotificationDropdown = memo(function NotificationDropdown({
                 </span>
               )}
             </div>
-            {unreadCount > 0 && (
+            {(unreadCount > 0 || isMarkingAll) && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
                 disabled={isMarkingAll}
+                aria-busy={isMarkingAll}
                 className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-cyan-600 dark:text-slate-400 dark:hover:text-cyan-300 transition-colors disabled:opacity-50"
                 title="Mark all as read"
               >
-                <CheckCheck className="h-3.5 w-3.5" />
-                <span>Mark all read</span>
+                {isMarkingAll
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  : <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+                <span>{isMarkingAll ? 'Marking...' : 'Mark all read'}</span>
               </button>
             )}
           </div>
