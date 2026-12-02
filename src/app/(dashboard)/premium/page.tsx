@@ -17,51 +17,58 @@ import { PremiumWaitlistButton, PremiumWaitlistProvider } from './PremiumWaitlis
 const features = [
   {
     icon: BarChart3,
-    title: 'Floor, Ceiling & Volatility Index',
-    description: 'Historical 10th and 90th percentile score ranges and volatility ratings, with sample-size context.',
+    title: 'Historical Score Range & Volatility',
+    description: 'Completed-gameweek score ranges and variation. These describe past results and are not calibrated future outcomes.',
+    status: 'In app · entitlement-gated',
   },
   {
     icon: Target,
     title: 'Weighted Historical Form Estimate',
     description: 'A weighted summary of recent completed-gameweek form, not a validated prediction of future points.',
+    status: 'In app · entitlement-gated',
   },
   {
     icon: Flame,
     title: 'Differential Scout & Recommendations',
-    description: 'Surface low-ownership players and observed form signals when the required ownership and score history is available.',
+    description: 'Surface low-ownership players using recorded market ownership and historical scores. This is not AI or private-league scouting.',
+    status: 'In app · entitlement-gated',
   },
   {
     icon: LineChart,
     title: 'Position Benchmark (+/- vs Role)',
     description: 'Compare completed-gameweek player scores with the same-period average for their primary role.',
+    status: 'In app · entitlement-gated',
   },
   {
     icon: WandSparkles,
     title: 'Squad & Lineup Optimiser',
-    description: 'Intelligent starter and captain suggestion engine targeting highest expected gameweek points output.',
+    description: 'A future feature, dependent on validated forecasts, that would suggest legal lineups and captain options with alternatives and explanations.',
+    status: 'Future roadmap',
   },
   {
     icon: BellRing,
-    title: 'Price Movement & Deadline Alerts',
-    description: 'Track players on the verge of price changes as ownership and transfer velocity peak before locks.',
+    title: 'Expanded Price Intelligence',
+    description: 'Recorded price history and actual price-change alerts for owned players already exist. Future additions will not predict changes without reliable, timely data.',
+    status: 'Existing basics · future expansion',
   },
 ];
 
 const comparison = [
-  ['Squad building and transfers', true],
-  ['Classic and H2H leagues', true],
-  ['Global leaderboard & standings', true],
-  ['Basic match stats & box scores', true],
-  ['Floor, ceiling & volatility range', false],
-  ['Weighted historical form estimate', false],
-  ['Data-based player scouting', false],
-  ['Role benchmark index (+/- vs position)', false],
-  ['Squad & lineup optimiser', false],
+  ['Squad building and transfers', 'Free'],
+  ['Classic and H2H leagues', 'Free'],
+  ['Global leaderboard & standings', 'Free'],
+  ['Basic match stats & box scores', 'Free'],
+  ['Price history and owned-player price-change alerts', 'Free'],
+  ['Historical score range and volatility', 'Entitlement-gated'],
+  ['Weighted historical form estimate', 'Entitlement-gated'],
+  ['Data-based player scouting', 'Entitlement-gated'],
+  ['Role benchmark index (+/- vs position)', 'Entitlement-gated'],
+  ['Validated forecasts and lineup optimisation', 'Future roadmap'],
 ];
 
 export const metadata = {
   title: 'Premium Tools | Fantasy Dota 2',
-  description: 'Explore planned Fantasy Dota 2 tools for player analytics, points projections, transfer recommendations, squad optimisation, and alerts.',
+  description: 'Review current historical player analytics and scouting tools, plus the planned Fantasy Dota 2 Premium roadmap.',
 };
 
 export default function PremiumPage() {
@@ -88,7 +95,7 @@ export default function PremiumPage() {
                 Turn information <span className="bg-gradient-to-r from-amber-500 via-yellow-500 to-orange-500 bg-clip-text text-transparent">into an edge.</span>
               </h1>
               <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--text-secondary)] sm:text-lg">
-                Premium brings floor &amp; ceiling outcome analysis, position benchmarks, and differential scouting to managers who want to dominate their leagues.
+                The app includes historical player analytics and data-based scouting for entitled accounts. These signals describe past results, not future points; a paid Premium purchase flow is not available yet.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <PremiumWaitlistButton
@@ -103,7 +110,7 @@ export default function PremiumPage() {
                 </Link>
               </div>
               <p className="mt-4 text-xs text-[var(--text-muted)]">
-                Premium tools are in active development. Core fantasy gameplay remains free.
+                Some tools already exist behind entitlement checks; expanded forecasting and optimisation remain planned. Core fantasy gameplay remains free.
               </p>
             </div>
           </section>
@@ -127,7 +134,7 @@ export default function PremiumPage() {
                     </div>
                     <h3 className="relative mt-5 font-bold text-[var(--text-primary)]">{feature.title}</h3>
                     <p className="relative mt-2 text-sm leading-6 text-[var(--text-secondary)]">{feature.description}</p>
-                    <span className="relative mt-4 inline-flex rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">Planned</span>
+                    <span className="relative mt-4 inline-flex rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">{feature.status}</span>
                   </article>
                 );
               })}
@@ -149,16 +156,16 @@ export default function PremiumPage() {
                 <div className="grid grid-cols-[1fr_90px_130px] bg-[var(--surface-raised)] px-4 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--text-secondary)] sm:text-xs">
                   <span>Capability</span>
                   <span className="text-center">Free</span>
-                  <span className="text-center text-amber-700 dark:text-amber-300">Planned Premium</span>
+                  <span className="text-center text-amber-700 dark:text-amber-300">Premium status</span>
                 </div>
-                {comparison.map(([label, free]) => (
+                {comparison.map(([label, status]) => (
                   <div key={String(label)} className="grid grid-cols-[1fr_90px_130px] border-t border-[var(--border)] px-4 py-3 text-sm even:bg-[var(--surface-raised)]/50">
                     <span className="text-[var(--text-primary)]">{String(label)}</span>
                     <span className="flex justify-center text-emerald-700 dark:text-emerald-300">
-                      {free ? <Check aria-label="Included" className="h-5 w-5" /> : <Minus aria-label="Not included" className="h-4 w-4 text-[var(--text-muted)]" />}
+                      {status === 'Free' ? <Check aria-label="Included" className="h-5 w-5" /> : <Minus aria-label="Not included" className="h-4 w-4 text-[var(--text-muted)]" />}
                     </span>
-                    <span className="flex justify-center text-amber-700 dark:text-amber-300">
-                      <Check aria-label="Planned" className="h-5 w-5" />
+                    <span className="flex items-center justify-center text-center text-[10px] font-semibold leading-tight text-amber-700 dark:text-amber-300">
+                      {status === 'Free' ? 'Included' : status}
                     </span>
                   </div>
                 ))}
@@ -170,12 +177,12 @@ export default function PremiumPage() {
             <article className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-6">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-300">Available now</p>
               <h2 className="mt-2 text-xl font-bold text-[var(--text-primary)]">The core game stays free</h2>
-              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">Build your squad, make transfers, join leagues, follow the leaderboard, and use the current analytics tools without a Premium subscription.</p>
+              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">Build your squad, make transfers, join leagues, follow the leaderboard, and use free analytics, recorded price history, and price-change alerts for players you own. Some player analytics and scouting screens require an existing Premium entitlement.</p>
             </article>
             <article className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-6">
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300">Planned</p>
               <h2 className="mt-2 text-xl font-bold text-[var(--text-primary)]">More ways to plan your season</h2>
-              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">Floor/ceiling outcomes, weighted projections, differential scouting, role-relative deltas, and squad optimisations give managers a competitive edge.</p>
+              <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">Future work includes backtested forecasts, uncertainty ranges, lineup optimisation, league-aware scouting, and richer price intelligence. Historical metrics will not be presented as predictions.</p>
             </article>
           </section>
 

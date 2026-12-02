@@ -1,4 +1,5 @@
 'use client';
+import React from 'react';
 import { formatPlayerPrice } from '@/lib/format-price';
 
 import { ArrowLeftRight, CheckCircle2, ChevronDown, ChevronUp, Sparkles, Zap } from 'lucide-react';
@@ -145,16 +146,16 @@ export function TransferSuggestionsPanel({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">Smart Transfer Suggestions</h2>
-                <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">AI Assist</span>
+                <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">Historical signals</span>
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 {loading
-                  ? 'Analyzing recent performance, price swings, and squad limits…'
+                  ? 'Checking recent results, recorded price changes, and squad limits…'
                   : error
                     ? 'Suggestions need attention'
                     : suggestions.length > 0
                       ? `${suggestions.length} role-matched recommended swap${suggestions.length === 1 ? '' : 's'} available`
-                      : 'Algorithmic recommendations based on recent form and budget'}
+                      : 'Role-matched options based on recent results and budget'}
               </p>
             </div>
           </div>
@@ -173,7 +174,7 @@ export function TransferSuggestionsPanel({
         <div className="border-t border-[var(--border)] p-5 sm:p-6">
           <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="max-w-2xl text-xs leading-relaxed text-[var(--text-muted)]">
-              Recommended swaps are calculated from the last three completed gameweeks, price trajectory, remaining budget, and team limit constraints.
+              Role-matched swaps are checked against your budget and team limit. Recent scores and recorded price changes are historical context, not forecasts; check your available transfers in Trade Review, as suggestions do not calculate the net value of a transfer hit.
             </p>
             {suggestions.length > 0 && (
               <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
