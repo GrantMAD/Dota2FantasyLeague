@@ -205,6 +205,75 @@ test.describe('uncovered fantasy workflows', () => {
     expect(request.postDataJSON()).toMatchObject({ name: 'Test Fantasy Cup' });
   });
 
+  test('league creation reports a server rejection without closing the form', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.route('**/api/leagues', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ leagues: [], lastRecalculatedAt: null }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'You have reached the league limit.' }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/leagues');
+    await page.getByRole('button', { name: 'Create League' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create a League' });
+    await page.getByLabel('League Name').fill('Limit Test League');
+    await page.getByRole('button', { name: 'Create League', exact: true }).last().click();
+
+    await expect(dialog.getByRole('alert')).toHaveText('You have reached the league limit.');
+    await expect(dialog).toBeVisible();
+  });
+
+  test('league creation enforces maximum name length and participant boundaries', async ({ page }) => {
+    let postCount = 0;
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.route('**/api/leagues', async (route) => {
+      if (route.request().method() === 'POST') postCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ leagues: [], lastRecalculatedAt: null }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/leagues');
+    await page.getByRole('button', { name: 'Create League' }).click();
+    const createButton = page.getByRole('button', { name: 'Create League', exact: true }).last();
+    const nameInput = page.getByLabel('League Name');
+    const maxParticipantsInput = page.getByLabel('Max Participants (4-32)');
+
+    await nameInput.fill('A'.repeat(41));
+    await maxParticipantsInput.fill('4');
+    await expect(page.getByText('League name must be 40 characters or fewer.')).toBeVisible();
+    await expect(createButton).toBeDisabled();
+
+    await nameInput.fill('Valid League Name');
+    await maxParticipantsInput.fill('3');
+    await maxParticipantsInput.blur();
+    await expect(page.getByText('Max participants must be between 4 and 32.')).toBeVisible();
+    await expect(createButton).toBeDisabled();
+
+    await maxParticipantsInput.fill('33');
+    await expect(createButton).toBeDisabled();
+    await maxParticipantsInput.fill('32');
+    await expect(createButton).toBeEnabled();
+    expect(postCount).toBe(0);
+  });
+
   test('leagues join form validates and joins with an invite code', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
@@ -247,6 +316,226 @@ test.describe('uncovered fantasy workflows', () => {
     await joinButton.click();
     await expect(page.getByRole('dialog', { name: 'Join by Invite Code' }).getByText('Successfully joined Rival Cup!')).toBeVisible();
     expect(joinRequest).toEqual({ action: 'join', inviteCode: 'RIVAL' });
+  });
+
+  test('players pagination loads the requested offset and displays its catalog row', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    const requestedOffsets: string[] = [];
+    await page.route('**/api/players?*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.has('ids')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [] }),
+        });
+        return;
+      }
+      const offset = url.searchParams.get('offset') ?? '0';
+      requestedOffsets.push(offset);
+      const playerNumber = Number(offset) + 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{
+            id: playerNumber,
+            name: `Catalog Player ${playerNumber}`,
+            in_game_name: `Catalog Player ${playerNumber}`,
+            primary_role: 'Carry',
+            current_price: 10,
+            recent_points: 12,
+            gameweek_points: 8,
+            ownership_percentage: 10,
+            profile_image_url: null,
+            availability_status: 'Available',
+            professional_teams: { name: 'Test Team' },
+          }],
+          total: 21,
+        }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/players?search=Catalog&page=2');
+    await expect.poll(() => requestedOffsets).toContain('20');
+
+    await expect(page.getByText('Catalog Player 21', { exact: true })).toBeVisible();
+    expect(requestedOffsets).toContain('20');
+  });
+
+  test('matches pagination sends the next page and displays its fixtures', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    const requestedPages: string[] = [];
+    await page.route(/\/api\/matches(?:\?.*)?$/, async (route) => {
+      const url = new URL(route.request().url());
+      const requestedPage = url.searchParams.get('page') ?? '1';
+      requestedPages.push(requestedPage);
+      const pageNumber = Number(requestedPage);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          matches: [{
+            id: pageNumber,
+            status: 'scheduled',
+            scheduled_at: '2027-01-01T12:00:00.000Z',
+            duration_seconds: null,
+            radiant_team_id: 1,
+            dire_team_id: 2,
+            winner_team_id: null,
+            radiant_team: { id: 1, name: `Page ${pageNumber} Radiant` },
+            dire_team: { id: 2, name: `Page ${pageNumber} Dire` },
+            tournaments: { id: 1, name: 'Test Tournament', slug: 'test-tournament' },
+          }],
+          tournaments: [],
+          pagination: { page: pageNumber, limit: 24, total: 25, totalPages: 2 },
+          counts: { all: 25, live: 25, upcoming: 25, completed: 0 },
+        }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/matches');
+    const filteredPageResponse = page.waitForResponse((response) =>
+      response.url().includes('/api/matches?') &&
+      new URL(response.url()).searchParams.get('search') === 'Page' &&
+      new URL(response.url()).searchParams.get('page') === '1');
+    await page.getByRole('textbox', { name: 'Search teams and tournaments' }).fill('Page');
+    await filteredPageResponse;
+    await expect(page.getByText('Page 1 Radiant', { exact: true })).toBeVisible();
+    await expect(page.getByText('Page 1 of 2')).toBeVisible();
+
+    const nextPageResponse = page.waitForResponse((response) =>
+      response.url().includes('/api/matches?') &&
+      new URL(response.url()).searchParams.get('page') === '2');
+    const nextPageButton = page.getByRole('button', { name: 'Next', exact: true });
+    await nextPageButton.focus();
+    await nextPageButton.press('Enter');
+    await nextPageResponse;
+
+    await expect(page.getByText('Page 2 Radiant', { exact: true })).toBeVisible();
+    expect(requestedPages).toContain('2');
+  });
+
+  test('leaderboard pagination requests page two and replaces ranked managers', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    const requestedPages: string[] = [];
+    await page.route('**/api/leaderboard?*', async (route) => {
+      const url = new URL(route.request().url());
+      const requestedPage = url.searchParams.get('page') ?? '1';
+      requestedPages.push(requestedPage);
+      const pageNumber = Number(requestedPage);
+      const leaderboard = pageNumber === 1
+        ? Array.from({ length: 50 }, (_, index) => ({
+          id: index + 1,
+          rank: index + 1,
+          previous_rank: null,
+          total_points: 5000 - index,
+          gameweek_points: 50 - index,
+          is_pinned: false,
+          fantasy_teams: {
+            id: index + 1,
+            name: `Page One Squad ${index + 1}`,
+            user_id: `manager-${index + 1}`,
+            profiles: { username: `manager-${index + 1}`, display_name: `Page One Manager ${index + 1}`, country: 'United States', country_code: 'US' },
+          },
+        }))
+        : [{
+          id: 51,
+          rank: 51,
+          previous_rank: null,
+          total_points: 4900,
+          gameweek_points: 20,
+          is_pinned: false,
+          fantasy_teams: {
+            id: 51,
+            name: 'Page Two Squad',
+            user_id: 'manager-51',
+            profiles: { username: 'manager-51', display_name: 'Page Two Manager', country: 'United States', country_code: 'US' },
+          },
+        }];
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ leaderboard, currentUserId: null }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/leaderboard?country=US');
+    await expect(page.getByRole('table').getByText('Page One Squad 1', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+
+    const nextPageRequest = page.waitForRequest((request) =>
+      request.url().includes('/api/leaderboard?') &&
+      new URL(request.url()).searchParams.get('page') === '2');
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await nextPageRequest;
+
+    await expect(page.getByText('Page Two Squad', { exact: true })).toBeVisible();
+    await expect(page.getByRole('table').getByText('Page One Squad 1', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+    expect(requestedPages).toContain('2');
+  });
+
+  test('friends feed loads the next cursor page and appends activity', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    const activity = (activityId: string, title: string) => ({
+      activity_id: activityId,
+      activity_type: 'transfer',
+      user_id: 'friend-1',
+      username: 'friend',
+      display_name: 'Fantasy Friend',
+      avatar_url: null,
+      season_id: 1,
+      season_name: 'Test Season',
+      gameweek_id: 7,
+      gameweek_number: 7,
+      title,
+      players_in: [],
+      players_out: [],
+      chip: null,
+      gameweek_points: 20,
+      total_points: 400,
+      gameweek_rank: 5,
+      previous_gameweek_rank: 6,
+      global_rank: 10,
+      updated_at: new Date().toISOString(),
+      lineup_changes: null,
+    });
+    let cursorRequestCount = 0;
+    await page.route(/\/api\/friends\/feed(?:\?.*)?$/, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('cursor') === 'activity-page-2') {
+        cursorRequestCount += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ activities: [activity('activity-2', 'Second feed activity')], nextCursor: null }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ activities: [activity('activity-1', 'First feed activity')], nextCursor: 'activity-page-2' }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/friends');
+    await expect(page.getByText('First feed activity')).toBeVisible();
+    await page.getByRole('button', { name: 'Load more activity' }).click();
+
+    await expect(page.getByText('Second feed activity')).toBeVisible();
+    await expect(page.getByText('First feed activity')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Load more activity' })).toHaveCount(0);
+    expect(cursorRequestCount).toBe(1);
   });
 
   test('transfer rejects a role mismatch before submission', async ({ page }) => {
@@ -463,6 +752,21 @@ test.describe('uncovered fantasy workflows', () => {
     await mobileDrawer.getByRole('link', { name: /Transfers/ }).click();
     await expect(page).toHaveURL(/\/transfers$/);
     await expect(mobileDrawer).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('high-use pages fit a phone viewport without horizontal page overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+
+    for (const route of ['/dashboard', '/transfers', '/lineups', '/matches', '/notifications']) {
+      await page.goto(route);
+      await expect(page.locator('main')).toBeVisible();
+      const pageFitsViewport = await page.evaluate(() =>
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+      expect(pageFitsViewport, `${route} should not create horizontal page overflow`).toBe(true);
+    }
   });
 });
 
