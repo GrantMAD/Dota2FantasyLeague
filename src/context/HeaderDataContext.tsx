@@ -21,6 +21,7 @@ import {
 } from '@/components/header-types';
 import {
   buildNotificationCatchUpQueue,
+  canScheduleNotificationToast,
   getNotificationToastsToEvict,
   shouldStartNotificationCatchUp,
   type NotificationCatchUpEntry,
@@ -35,6 +36,8 @@ interface HeaderDataContextValue {
   quickStats: QuickStats | null;
   notifications: HeaderNotification[];
   unreadCount: number;
+  dashboardReady: boolean;
+  markDashboardReady: () => void;
   /** Apply a successful profile update to the shared header state. */
   updateProfile: (update: Partial<HeaderProfile>) => void;
   /** Call after the user marks a notification read to update local state. */
@@ -70,6 +73,8 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
   const [quickStats, setQuickStats] = useState<QuickStats | null>(null);
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [dashboardReady, setDashboardReady] = useState(false);
+  const dashboardReadyRef = useRef(false);
   const notificationRequestId = useRef(0);
   const markingAllNotificationsRead = useRef(false);
   const activeNotificationUserId = useRef<string | null>(null);
@@ -233,7 +238,11 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
 
   const presentNextNotificationToastRef = useRef<() => void>(() => {});
   const presentNextNotificationToast = useCallback(() => {
-    if (notificationToastTimer.current !== null || notificationToastQueue.current.length === 0) return;
+    if (!canScheduleNotificationToast(
+      dashboardReadyRef.current,
+      notificationToastQueue.current.length > 0,
+      notificationToastTimer.current !== null,
+    )) return;
 
     const delay = activeNotificationToasts.current.length === 0 ? 0 : 1000;
     notificationToastTimer.current = window.setTimeout(() => {
@@ -326,6 +335,13 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
     presentNextNotificationToastRef.current = presentNextNotificationToast;
   }, [presentNextNotificationToast]);
 
+  const markDashboardReady = useCallback(() => {
+    if (dashboardReadyRef.current) return;
+    dashboardReadyRef.current = true;
+    setDashboardReady(true);
+    presentNextNotificationToastRef.current();
+  }, []);
+
   useEffect(() => {
     let disposed = false;
     let channel: ReturnType<typeof supabase.channel> | null = null;
@@ -337,11 +353,15 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       setUnreadCount(0);
     };
 
-    const resetNotificationToastQueue = () => {
+    const resetNotificationToastQueue = (resetDashboardReadiness = true) => {
       seenNotificationIds.current.clear();
       readDuringCatchUp.current.clear();
       bufferedRealtimeNotifications.current = [];
       catchUpLoading.current = false;
+      if (resetDashboardReadiness) {
+        dashboardReadyRef.current = false;
+        setDashboardReady(false);
+      }
       clearNotificationToastQueue();
     };
 
@@ -516,7 +536,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       disposed = true;
       subscription.unsubscribe();
       if (channel) void supabase.removeChannel(channel);
-      resetNotificationToastQueue();
+      resetNotificationToastQueue(false);
       activeNotificationUserId.current = null;
       catchUpStartedForUserId.current = null;
     };
@@ -548,6 +568,8 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
         quickStats,
         notifications,
         unreadCount,
+        dashboardReady,
+        markDashboardReady,
         updateProfile,
         markNotificationRead,
         markAllNotificationsRead,

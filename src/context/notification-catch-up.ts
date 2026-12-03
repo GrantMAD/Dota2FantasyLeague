@@ -14,6 +14,14 @@ export function shouldStartNotificationCatchUp(
   return userId !== null && userId !== catchUpStartedForUserId;
 }
 
+export function canScheduleNotificationToast(
+  dashboardReady: boolean,
+  hasQueuedToasts: boolean,
+  timerActive: boolean,
+): boolean {
+  return dashboardReady && hasQueuedToasts && !timerActive;
+}
+
 export function getNotificationToastsToEvict<T>(
   visibleToasts: T[],
   maxVisible = MAX_VISIBLE_NOTIFICATION_TOASTS,

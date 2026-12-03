@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useToast } from '@/components/Toast';
+import { useHeaderData } from '@/context/HeaderDataContext';
 import type { DashboardData, DashboardStarter, ScoreBreakdown } from '@/types/fantasy';
 import { PlayerDetailModal, type PlayerDetails } from '@/app/(dashboard)/squads/components/PlayerDetailModal';
 import { TotalPointsModal } from './TotalPointsModal';
@@ -145,6 +146,7 @@ function buildStats(data: DashboardData): DashboardStatCardData[] {
 export function DashboardClient({ initialData, initialWhatsNew }: DashboardClientProps) {
   const router = useRouter();
   const toast = useToast();
+  const { dashboardReady, markDashboardReady } = useHeaderData();
 
   // If we got server-side data, we skip the initial loading state entirely
   const [loading, setLoading] = useState(initialData === null);
@@ -167,6 +169,10 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
   const stats = useMemo(() => {
     return dashboardData ? buildStats(dashboardData) : [];
   }, [dashboardData]);
+
+  useEffect(() => {
+    if (!loading && !dashboardReady) markDashboardReady();
+  }, [dashboardReady, loading, markDashboardReady]);
 
   const openPlayerDetails = async (starter: DashboardStarter) => {
     setSelectedScoreBreakdown(starter.score_breakdown ?? null);

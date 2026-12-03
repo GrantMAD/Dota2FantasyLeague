@@ -1,5 +1,6 @@
 import {
   buildNotificationCatchUpQueue,
+  canScheduleNotificationToast,
   getNotificationToastsToEvict,
   shouldStartNotificationCatchUp,
 } from './notification-catch-up';
@@ -36,6 +37,18 @@ describe('buildNotificationCatchUpQueue', () => {
       expect(shouldStartNotificationCatchUp('user-1', 'user-1')).toBe(false);
       expect(shouldStartNotificationCatchUp('user-2', 'user-1')).toBe(true);
       expect(shouldStartNotificationCatchUp(null, null)).toBe(false);
+    });
+  });
+
+  describe('canScheduleNotificationToast', () => {
+    it('holds queued notifications until the dashboard is ready', () => {
+      expect(canScheduleNotificationToast(false, true, false)).toBe(false);
+      expect(canScheduleNotificationToast(true, true, false)).toBe(true);
+    });
+
+    it('does not schedule when the queue is empty or a toast timer is active', () => {
+      expect(canScheduleNotificationToast(true, false, false)).toBe(false);
+      expect(canScheduleNotificationToast(true, true, true)).toBe(false);
     });
   });
 
