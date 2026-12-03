@@ -19,6 +19,7 @@ interface NotificationDropdownProps {
   unreadCount: number;
   markNotificationRead: (id: number) => void;
   markAllNotificationsRead: () => void;
+  finishMarkAllNotificationsRead: () => void;
   dismissNotification: (id: number) => void;
 }
 
@@ -30,6 +31,7 @@ export const NotificationDropdown = memo(function NotificationDropdown({
   unreadCount,
   markNotificationRead,
   markAllNotificationsRead,
+  finishMarkAllNotificationsRead,
   dismissNotification,
 }: NotificationDropdownProps) {
   const [currentTime, setCurrentTime] = useState(0);
@@ -100,6 +102,7 @@ export const NotificationDropdown = memo(function NotificationDropdown({
     } catch (error) {
       console.error('Failed to mark all notifications read:', error);
     } finally {
+      finishMarkAllNotificationsRead();
       setIsMarkingAll(false);
     }
   };

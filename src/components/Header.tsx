@@ -128,6 +128,7 @@ export const Header = memo(function Header() {
     unreadCount,
     markNotificationRead,
     markAllNotificationsRead,
+    finishMarkAllNotificationsRead,
     dismissNotification,
   } = useHeaderData();
   const toggleNotificationMenu = useCallback(() => {
@@ -381,6 +382,7 @@ export const Header = memo(function Header() {
                 unreadCount={unreadCount}
                 markNotificationRead={markNotificationRead}
                 markAllNotificationsRead={markAllNotificationsRead}
+                finishMarkAllNotificationsRead={finishMarkAllNotificationsRead}
                 dismissNotification={dismissNotification}
               />
 

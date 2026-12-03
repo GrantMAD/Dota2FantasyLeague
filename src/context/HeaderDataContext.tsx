@@ -41,6 +41,8 @@ interface HeaderDataContextValue {
   markNotificationRead: (id: number) => void;
   /** Mark all notifications as read in local state. */
   markAllNotificationsRead: () => void;
+  /** Resume notification refreshes after a mark-all request completes. */
+  finishMarkAllNotificationsRead: () => void;
   /** Dismiss/remove a single notification from local state. */
   dismissNotification: (id: number) => void;
   /** Force-refresh quick-stats (e.g. after a transfer). */
@@ -69,6 +71,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const notificationRequestId = useRef(0);
+  const markingAllNotificationsRead = useRef(false);
   const activeNotificationUserId = useRef<string | null>(null);
   const catchUpStartedForUserId = useRef<string | null>(null);
   const notificationToastQueue = useRef<NotificationCatchUpEntry[]>([]);
@@ -117,6 +120,8 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
   }, [removeNotificationFromToastQueue]);
 
   const markAllNotificationsRead = useCallback(() => {
+    markingAllNotificationsRead.current = true;
+    notificationRequestId.current += 1;
     setNotifications((current) =>
       current.map((n) => ({ ...n, is_read: true })),
     );
@@ -211,7 +216,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
         notifications: HeaderNotification[];
         unreadCount: number;
       };
-      if (requestId !== notificationRequestId.current) return;
+      if (requestId !== notificationRequestId.current || markingAllNotificationsRead.current) return;
       setNotifications(data.notifications ?? []);
       setUnreadCount(data.unreadCount ?? 0);
     } catch (error) {
@@ -220,6 +225,11 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       }
     }
   }, []);
+
+  const finishMarkAllNotificationsRead = useCallback(() => {
+    markingAllNotificationsRead.current = false;
+    void loadNotifications();
+  }, [loadNotifications]);
 
   const presentNextNotificationToastRef = useRef<() => void>(() => {});
   const presentNextNotificationToast = useCallback(() => {
@@ -322,6 +332,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
 
     const clearNotifications = () => {
       notificationRequestId.current += 1;
+      markingAllNotificationsRead.current = false;
       setNotifications([]);
       setUnreadCount(0);
     };
@@ -540,6 +551,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
         updateProfile,
         markNotificationRead,
         markAllNotificationsRead,
+        finishMarkAllNotificationsRead,
         dismissNotification,
         refreshQuickStats: loadQuickStats,
       }}
