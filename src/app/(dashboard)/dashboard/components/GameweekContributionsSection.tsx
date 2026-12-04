@@ -176,11 +176,11 @@ export function GameweekContributionsSection({
         )}
       </div>
 
-      {/* Horizontal Gameweek Selector Strip */}
+      {/* Responsive Wrapping Gameweek Selector Grid */}
       <div
         role="tablist"
         aria-label="Select a gameweek to inspect player contributions"
-        className="flex gap-2 overflow-x-auto pb-1"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
       >
         {gameweeks.map((gameweek) => {
           const isSelected = gameweek.gameweekId === selectedGameweek.gameweekId;
@@ -198,28 +198,28 @@ export function GameweekContributionsSection({
               aria-selected={isSelected}
               aria-controls={`gameweek-spotlight-${gameweek.gameweekId}`}
               onClick={() => setSelectedGameweekId(gameweek.gameweekId)}
-              className={`group flex min-w-[6.25rem] shrink-0 cursor-pointer flex-col justify-between rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+              className={`group flex w-full min-w-0 cursor-pointer flex-col justify-between rounded-xl border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                 isSelected
                   ? 'border-[var(--accent-primary)] bg-[var(--surface-raised)] shadow-sm ring-1 ring-[var(--accent-primary)]/35'
                   : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent-primary)]/50 hover:bg-[var(--surface-raised)]/70'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5">
-                <span className={`text-xs font-bold ${isSelected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
+                <span className={`truncate text-xs font-bold ${isSelected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}>
                   GW {gameweek.gameweekNumber}
                 </span>
                 {isCurrent ? (
                   <span
-                    className="h-2 w-2 rounded-full bg-teal-500 ring-2 ring-teal-500/25"
+                    className="h-2 w-2 shrink-0 rounded-full bg-teal-500 ring-2 ring-teal-500/25"
                     title="Current gameweek"
                     aria-label="Current gameweek"
                   />
                 ) : isBest ? (
-                  <Trophy className="h-3 w-3 text-amber-500" aria-label="Highest scoring gameweek" />
+                  <Trophy className="h-3 w-3 shrink-0 text-amber-500" aria-label="Highest scoring gameweek" />
                 ) : null}
               </div>
 
-              <div className="my-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
+              <div className="my-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{

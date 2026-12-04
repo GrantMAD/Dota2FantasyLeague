@@ -127,6 +127,7 @@ describe('GameweekContributionsSection rendering', () => {
     );
 
     expect(markup).toContain('role="tablist"');
+    expect(markup).toContain('grid-cols-2 gap-2 sm:grid-cols-4');
     expect(markup).toContain('Best: GW 7');
     expect(markup).toContain('Current');
     expect(markup).toContain('2 scoring players · 41% of season total');
