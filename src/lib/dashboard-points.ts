@@ -12,6 +12,18 @@ export const POINT_CATEGORIES = [
 
 export type PointCategory = (typeof POINT_CATEGORIES)[number][0];
 
+export const CATEGORY_ACCENTS: Record<PointCategory, string> = {
+  combat: '#fb7185',
+  economy: '#fbbf24',
+  objective: '#34d399',
+  teamfight: '#a78bfa',
+  win: '#facc15',
+  series: '#22d3ee',
+  performance: '#60a5fa',
+  consistency: '#2dd4bf',
+  penalty: '#f87171',
+};
+
 export interface PlayerPointCategories {
   combat: number;
   economy: number;
