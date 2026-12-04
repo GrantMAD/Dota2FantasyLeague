@@ -525,6 +525,10 @@ function TransfersPageContent() {
       toast.info('Select Players', 'Select one player to buy and one player to sell.');
       return;
     }
+    if (selectedTransferBudgetAfter !== null && selectedTransferBudgetAfter < 0) {
+      toast.error('Insufficient bank', 'Choose a cheaper player before confirming this transfer.');
+      return;
+    }
     setActionLoading(true);
     try {
       const response = await fetchWithAuth('/api/fantasy/transfer', {
@@ -802,6 +806,7 @@ function TransfersPageContent() {
             incomingPlayerPrice,
             outgoingRecentForm,
             incomingRecentForm,
+            freeTransfers,
             selectedTransferBudgetAfter,
             selectedRecentFormDelta,
             onSubmit: submitTransfer,

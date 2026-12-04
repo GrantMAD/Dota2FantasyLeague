@@ -32,6 +32,7 @@ interface TransferReviewState {
   incomingPlayerPrice: number | null | undefined;
   outgoingRecentForm: number | null | undefined;
   incomingRecentForm: number | null | undefined;
+  freeTransfers: number;
   selectedTransferBudgetAfter: number | null;
   selectedRecentFormDelta: number | null;
   onSubmit: () => void;
@@ -81,10 +82,15 @@ export function TransferSquadPanel({
     incomingPlayerPrice,
     outgoingRecentForm,
     incomingRecentForm,
+    freeTransfers,
     selectedTransferBudgetAfter,
     selectedRecentFormDelta,
     onSubmit: submitTransfer,
   } = review;
+  const transferSelected = selectedPlayerIn !== null && selectedPlayerOut !== null;
+  const transferHitPoints = Math.max(0, 1 - freeTransfers) * 4;
+  const freeTransfersAfter = Math.max(0, freeTransfers - 1);
+  const insufficientBank = selectedTransferBudgetAfter !== null && selectedTransferBudgetAfter < 0;
 
   return (
 <div className="lg:col-span-1 space-y-6">
@@ -314,14 +320,33 @@ export function TransferSquadPanel({
                   )}
                 </div>
               </div>
-              <div className="mt-3 grid gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3 sm:grid-cols-3">
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Estimated bank after</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-[var(--text-primary)]">
+                  <p className={`mt-1 font-mono text-lg font-bold ${insufficientBank ? 'text-rose-700 dark:text-rose-300' : 'text-[var(--text-primary)]'}`}>
                     {selectedTransferBudgetAfter !== null ? `${selectedTransferBudgetAfter.toFixed(1)}M` : '—'}
                   </p>
                   <p className="text-[10px] leading-4 text-[var(--text-muted)]">
                     Uses the current market sell value for the outgoing player and incoming market price; the server confirms the final balance.
+                  </p>
+                </div>
+                <div className="sm:border-l sm:border-[var(--border)] sm:pl-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Transfer impact</p>
+                  <p className={`mt-1 inline-flex rounded-full border px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                    !transferSelected
+                      ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
+                      : transferHitPoints > 0
+                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  }`}>
+                    {!transferSelected
+                      ? 'Select both players'
+                      : transferHitPoints > 0
+                        ? `${transferHitPoints}-point hit`
+                        : 'No points hit'}
+                  </p>
+                  <p className="text-[10px] leading-4 text-[var(--text-muted)]">
+                    {freeTransfers} free transfer{freeTransfers === 1 ? '' : 's'} available; {freeTransfersAfter} after this swap.
                   </p>
                 </div>
                 <div className="sm:border-l sm:border-[var(--border)] sm:pl-3">
@@ -342,6 +367,11 @@ export function TransferSquadPanel({
                   </p>
                 </div>
               </div>
+              {insufficientBank && (
+                <p role="alert" className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-800 dark:text-rose-200">
+                  Insufficient bank. Choose a cheaper player to keep your estimated balance at or above zero.
+                </p>
+              )}
               {selectedPlayerIn !== null && selectedPlayerOut !== null && !rolesMatch && (
                 <p className="mt-3 rounded border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-300">
                   Transfers must be role-for-role. Select a {selectedPlayerOutDetails?.primary_role || 'matching'} to buy.
@@ -349,7 +379,7 @@ export function TransferSquadPanel({
               )}
               <button
                 data-tour="transfers-action"
-                disabled={actionLoading || selectedPlayerIn === null || selectedPlayerOut === null || !rolesMatch}
+                disabled={actionLoading || selectedPlayerIn === null || selectedPlayerOut === null || !rolesMatch || insufficientBank}
                 onClick={submitTransfer}
                 className="mt-4 w-full rounded-lg bg-[var(--accent-primary)] py-2.5 text-xs font-bold text-white shadow-md transition-opacity hover:opacity-90 disabled:opacity-50"
               >
