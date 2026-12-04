@@ -11,8 +11,12 @@ export interface ToastAction {
 
 export interface ToastOptions {
   action?: ToastAction;
+  secondaryAction?: ToastAction;
   onDismiss?: () => void;
   stackPosition?: 'top' | 'bottom';
+  notificationType?: string;
+  badge?: string;
+  timestamp?: string;
 }
 
 export interface Toast {
@@ -22,37 +26,66 @@ export interface Toast {
   message?: string;
   duration?: number; // 0 means persistent (e.g. for loading toasts)
   action?: ToastAction;
+  secondaryAction?: ToastAction;
   stackPosition?: 'top' | 'bottom';
+  notificationType?: string;
+  badge?: string;
+  timestamp?: string;
+}
+
+interface TimerMeta {
+  timeoutId: ReturnType<typeof setTimeout> | null;
+  startedAt: number;
+  remainingMs: number;
 }
 
 interface ToastContextValue {
   toasts: Toast[];
   exitingToastIds: ReadonlySet<string>;
+  pausedToastIds: ReadonlySet<string>;
   toast: {
     success: (title: string, message?: string, duration?: number) => string;
     error: (title: string, message?: string, duration?: number) => string;
     info: (title: string, message?: string, duration?: number, options?: ToastOptions) => string;
     loading: (title: string, message?: string) => string;
     dismiss: (id: string) => void;
+    dismissAll: () => void;
+    pause: (id: string) => void;
+    resume: (id: string) => void;
   };
 }
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
 const DEFAULT_DURATION = 4000;
+const RESUME_MIN_MS = 400;
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [exitingToastIds, setExitingToastIds] = useState<Set<string>>(new Set());
+  const [pausedToastIds, setPausedToastIds] = useState<Set<string>>(new Set());
   const exitingToastIdsRef = useRef(new Set<string>());
-  const timeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
-  const exitTimeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
+  const timerMetaRef = useRef<Map<string, TimerMeta>>(new Map());
+  const exitTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const onDismissRef = useRef<Map<string, () => void>>(new Map());
 
+  const clearScheduledTimer = useCallback((id: string) => {
+    const meta = timerMetaRef.current.get(id);
+    if (meta?.timeoutId) {
+      clearTimeout(meta.timeoutId);
+      meta.timeoutId = null;
+    }
+  }, []);
+
   const dismiss = useCallback((id: string) => {
-    const timer = timeoutsRef.current.get(id);
-    if (timer) clearTimeout(timer);
-    timeoutsRef.current.delete(id);
+    clearScheduledTimer(id);
+    timerMetaRef.current.delete(id);
+    setPausedToastIds((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
 
     if (exitingToastIdsRef.current.has(id)) return;
     exitingToastIdsRef.current.add(id);
@@ -72,14 +105,67 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       onDismiss?.();
     }, 180);
     exitTimeoutsRef.current.set(id, exitTimer);
+  }, [clearScheduledTimer]);
+
+  const dismissAll = useCallback(() => {
+    setToasts((current) => {
+      current.forEach((item) => dismiss(item.id));
+      return current;
+    });
+  }, [dismiss]);
+
+  const scheduleDismiss = useCallback((id: string, durationMs: number) => {
+    clearScheduledTimer(id);
+    const timeoutId = setTimeout(() => {
+      timerMetaRef.current.delete(id);
+      dismiss(id);
+    }, durationMs);
+    timerMetaRef.current.set(id, {
+      timeoutId,
+      startedAt: Date.now(),
+      remainingMs: durationMs,
+    });
+  }, [clearScheduledTimer, dismiss]);
+
+  const pause = useCallback((id: string) => {
+    if (exitingToastIdsRef.current.has(id)) return;
+    const meta = timerMetaRef.current.get(id);
+    if (!meta || meta.timeoutId === null) return;
+    clearTimeout(meta.timeoutId);
+    meta.timeoutId = null;
+    meta.remainingMs = Math.max(0, meta.remainingMs - (Date.now() - meta.startedAt));
+    setPausedToastIds((current) => {
+      if (current.has(id)) return current;
+      return new Set(current).add(id);
+    });
   }, []);
 
-  useEffect(() => () => {
-    timeoutsRef.current.forEach(clearTimeout);
-    exitTimeoutsRef.current.forEach(clearTimeout);
-    timeoutsRef.current.clear();
-    exitTimeoutsRef.current.clear();
-    onDismissRef.current.clear();
+  const resume = useCallback((id: string) => {
+    if (exitingToastIdsRef.current.has(id)) return;
+    setPausedToastIds((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+    const meta = timerMetaRef.current.get(id);
+    if (!meta || meta.timeoutId !== null) return;
+    scheduleDismiss(id, Math.max(RESUME_MIN_MS, meta.remainingMs));
+  }, [scheduleDismiss]);
+
+  useEffect(() => {
+    const timers = timerMetaRef.current;
+    const exitTimers = exitTimeoutsRef.current;
+    const dismissHandlers = onDismissRef.current;
+    return () => {
+      timers.forEach((meta) => {
+        if (meta.timeoutId) clearTimeout(meta.timeoutId);
+      });
+      exitTimers.forEach(clearTimeout);
+      timers.clear();
+      exitTimers.clear();
+      dismissHandlers.clear();
+    };
   }, []);
 
   const addToast = useCallback(
@@ -96,7 +182,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         message,
         duration: toastDuration,
         action: options?.action,
+        secondaryAction: options?.secondaryAction,
         stackPosition: options?.stackPosition,
+        notificationType: options?.notificationType,
+        badge: options?.badge,
+        timestamp: options?.timestamp,
       };
       if (options?.onDismiss) onDismissRef.current.set(id, options.onDismiss);
 
@@ -116,16 +206,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (toastDuration > 0) {
-        const timer = setTimeout(() => {
-          timeoutsRef.current.delete(id);
-          dismiss(id);
-        }, toastDuration);
-        timeoutsRef.current.set(id, timer);
+        scheduleDismiss(id, toastDuration);
       }
 
       return id;
     },
-    [dismiss]
+    [scheduleDismiss]
   );
 
   const success = useCallback((title: string, message?: string, duration?: number) => {
@@ -147,12 +233,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const value: ToastContextValue = {
     toasts,
     exitingToastIds,
+    pausedToastIds,
     toast: {
       success,
       error,
       info,
       loading,
       dismiss,
+      dismissAll,
+      pause,
+      resume,
     },
   };
 

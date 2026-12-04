@@ -1,94 +1,186 @@
 'use client';
 
-import React from 'react';
-import { CheckCircle, XCircle, Info, Loader2, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  BellRing,
+  Bug,
+  Check,
+  CheckCircle2,
+  CircleDollarSign,
+  Clock,
+  Info,
+  Loader2,
+  Radio,
+  Shield,
+  Swords,
+  TrendingUp,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { Toast, useToast } from './ToastContext';
+import {
+  formatToastRelativeTime,
+  getToastAriaRole,
+  getToastVisualConfig,
+  type ToastCategoryKey,
+} from './toast-theme';
 
 interface ToastItemProps {
   toast: Toast;
   isExiting: boolean;
+  isPaused: boolean;
 }
 
-export function ToastItem({ toast, isExiting }: ToastItemProps) {
-  const { dismiss } = useToast();
+function renderCategoryIcon(categoryKey: ToastCategoryKey, className: string) {
+  switch (categoryKey) {
+    case 'live':
+      return <Radio className={className} aria-hidden="true" />;
+    case 'deadline':
+      return <Clock className={className} aria-hidden="true" />;
+    case 'scoring':
+      return <TrendingUp className={className} aria-hidden="true" />;
+    case 'match':
+      return <Swords className={className} aria-hidden="true" />;
+    case 'market':
+      return <CircleDollarSign className={className} aria-hidden="true" />;
+    case 'squad':
+      return <AlertTriangle className={className} aria-hidden="true" />;
+    case 'league':
+      return <Shield className={className} aria-hidden="true" />;
+    case 'support':
+      return <Bug className={className} aria-hidden="true" />;
+    case 'digest':
+      return <BellRing className={className} aria-hidden="true" />;
+    case 'success':
+      return <CheckCircle2 className={className} aria-hidden="true" />;
+    case 'error':
+      return <XCircle className={className} aria-hidden="true" />;
+    case 'loading':
+      return <Loader2 className={`${className} animate-spin`} aria-hidden="true" />;
+    case 'info':
+    default:
+      return <Info className={className} aria-hidden="true" />;
+  }
+}
 
+export function ToastItem({ toast, isExiting, isPaused }: ToastItemProps) {
+  const { dismiss, pause, resume } = useToast();
   const duration = toast.duration ?? 4000;
+  const config = getToastVisualConfig(toast.type, toast.notificationType, toast.badge);
+  const ariaRole = getToastAriaRole(toast.type, config.categoryKey);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!toast.timestamp) return;
+    const interval = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, [toast.timestamp]);
+
+  const relativeTime = formatToastRelativeTime(toast.timestamp, nowMs);
 
   const handleDismiss = () => {
     dismiss(toast.id);
   };
 
-  const getThemeConfig = () => {
-    switch (toast.type) {
-      case 'success':
-        return {
-          stripClass: 'bg-teal-500',
-          icon: <CheckCircle className="w-5 h-5 text-teal-400 shrink-0 mt-0.5" />,
-          progressClass: 'bg-teal-500/80',
-        };
-      case 'error':
-        return {
-          stripClass: 'bg-red-500',
-          icon: <XCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />,
-          progressClass: 'bg-red-500/80',
-        };
-      case 'loading':
-        return {
-          stripClass: 'bg-amber-500',
-          icon: <Loader2 className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 animate-spin" />,
-          progressClass: 'bg-amber-500/80',
-        };
-      case 'info':
-      default:
-        return {
-          stripClass: 'bg-amber-500',
-          icon: <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />,
-          progressClass: 'bg-amber-500/80',
-        };
-    }
-  };
-
-  const config = getThemeConfig();
-
   return (
     <div
-      role="alert"
-      className={`relative flex flex-col w-84 max-w-sm rounded-xl border border-slate-700 bg-slate-800 shadow-2xl overflow-hidden transition-all duration-200 ease-out transform ${
+      role={ariaRole}
+      onMouseEnter={() => pause(toast.id)}
+      onMouseLeave={() => resume(toast.id)}
+      onFocus={() => pause(toast.id)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          resume(toast.id);
+        }
+      }}
+      className={`relative flex w-full flex-col overflow-hidden rounded-2xl border bg-[var(--surface-raised)]/95 backdrop-blur-md shadow-xl shadow-slate-900/12 dark:shadow-black/45 transition-all duration-200 ease-out transform ${config.cardTintClass} ${
         isExiting ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'
       }`}
     >
-      <div className="flex items-start gap-3 p-3.5 pr-2">
-        {/* Left accent strip */}
-        <div className={`absolute left-0 top-0 bottom-0 w-1 ${config.stripClass}`} />
+      {/* Slim top category accent bar */}
+      <div className={`h-0.5 w-full ${config.accentBarClass}`} />
 
-        {/* Status Icon */}
-        <div className="pl-1.5">{config.icon}</div>
+      <div className="flex items-start gap-3 p-3.5">
+        {/* Category / Status Icon Tile */}
+        <div className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${config.iconTileClass}`}>
+          {renderCategoryIcon(config.categoryKey, `h-4 w-4 ${config.iconClass}`)}
+          {config.livePulse ? (
+            <span
+              aria-hidden="true"
+              className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5"
+            >
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-[var(--surface-raised)]" />
+            </span>
+          ) : null}
+        </div>
 
         {/* Content */}
-        <div className="flex-1 min-w-0 pr-2">
-          <h4 className="text-sm font-semibold text-white truncate leading-tight">
+        <div className="min-w-0 flex-1">
+          {config.badgeLabel || relativeTime ? (
+            <div className="mb-1 flex flex-wrap items-center gap-1.5">
+              {config.badgeLabel ? (
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${config.badgeClass}`}
+                >
+                  {config.badgeLabel}
+                </span>
+              ) : null}
+              {relativeTime ? (
+                <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                  {relativeTime}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          <h4 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
             {toast.title}
           </h4>
-          {toast.message && (
-            <p className="text-xs text-slate-400 mt-1 leading-normal break-words">
+
+          {toast.message ? (
+            <p className="mt-1 line-clamp-3 break-words text-xs leading-relaxed text-[var(--text-secondary)]">
               {toast.message}
             </p>
-          )}
-          {toast.action && (
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  toast.action?.onClick();
-                } finally {
-                  handleDismiss();
-                }
-              }}
-              className="mt-2 text-xs font-semibold text-cyan-300 underline underline-offset-2 hover:text-cyan-200"
-            >
-              {toast.action.label}
-            </button>
-          )}
+          ) : null}
+
+          {toast.action || toast.secondaryAction ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {toast.action ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      toast.action?.onClick();
+                    } finally {
+                      handleDismiss();
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60 ${config.primaryButtonClass}`}
+                >
+                  <span>{toast.action.label}</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              ) : null}
+              {toast.secondaryAction ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      toast.secondaryAction?.onClick();
+                    } finally {
+                      handleDismiss();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)]/70 px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
+                >
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                  <span>{toast.secondaryAction.label}</span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         {/* Dismiss Button */}
@@ -96,21 +188,24 @@ export function ToastItem({ toast, isExiting }: ToastItemProps) {
           onClick={handleDismiss}
           type="button"
           aria-label="Dismiss notification"
-          className="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-slate-700/50 transition-colors shrink-0"
+          className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
         >
-          <X className="w-4 h-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Progress Bar (only if duration > 0) */}
-      {duration > 0 && (
-        <div className="h-0.5 w-full bg-slate-700/50 overflow-hidden">
+      {/* Countdown Progress Bar (pauses on hover/focus) */}
+      {duration > 0 ? (
+        <div className="h-0.5 w-full overflow-hidden bg-[var(--surface-muted)]">
           <div
-            className={`toast-progress-bar h-full ${config.progressClass}`}
-            style={{ animationDuration: `${duration}ms` }}
+            className={`toast-progress-bar h-full ${config.progressBarClass}`}
+            style={{
+              animationDuration: `${duration}ms`,
+              animationPlayState: isPaused ? 'paused' : 'running',
+            }}
           />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

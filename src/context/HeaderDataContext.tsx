@@ -279,6 +279,7 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
             7000,
             {
               ...options,
+              notificationType: 'digest',
               action: {
                 label: 'View remaining',
                 onClick: () => {
@@ -294,29 +295,41 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
         }
 
         const notification = entry.notification;
+        const persistNotificationRead = () => {
+          if (notification.is_read) return;
+          void (async () => {
+            try {
+              const response = await fetchWithAuth(`/api/notifications/${notification.id}/read`, {
+                method: 'PUT',
+              });
+              if (!response.ok) {
+                throw new Error(`Mark notification read failed (${response.status}).`);
+              }
+              markRead(notification.id);
+              window.dispatchEvent(new Event('fantasy:whats-new-refresh'));
+            } catch (error) {
+              console.error('Failed to mark notification read from toast:', error);
+            }
+          })();
+        };
+
         toastId = showToast(notification.title, notification.message, 7000, {
           ...options,
+          notificationType: notification.type,
+          timestamp: notification.created_at,
           action: {
             label: 'Open',
             onClick: () => {
               activeRouter.push(notificationHref(notification));
-              if (notification.is_read) return;
-              void (async () => {
-                try {
-                  const response = await fetchWithAuth(`/api/notifications/${notification.id}/read`, {
-                    method: 'PUT',
-                  });
-                  if (!response.ok) {
-                    throw new Error(`Mark notification read failed (${response.status}).`);
-                  }
-                  markRead(notification.id);
-                  window.dispatchEvent(new Event('fantasy:whats-new-refresh'));
-                } catch (error) {
-                  console.error('Failed to mark notification read after opening its toast:', error);
-                }
-              })();
+              persistNotificationRead();
             },
           },
+          secondaryAction: notification.is_read
+            ? undefined
+            : {
+                label: 'Mark read',
+                onClick: persistNotificationRead,
+              },
         });
         activeNotificationToasts.current.push({ id: toastId, notificationId: notification.id });
         presentNextNotificationToastRef.current();
