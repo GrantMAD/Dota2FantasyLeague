@@ -534,6 +534,7 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
                  ?.map((s) => s.team_id)
                  .filter((id): id is number => typeof id === 'number') ?? []
              }
+             userBenchTeamIds={dashboardData?.benchTeamIds ?? []}
            />
 
             {/* Transfer Deadline Rush Widget */}

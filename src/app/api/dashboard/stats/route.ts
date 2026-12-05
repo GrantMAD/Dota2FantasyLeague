@@ -5,6 +5,7 @@ import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
 import { aggregatePlayerGameweekBreakdowns } from '@/lib/player-gameweek-breakdown';
 import { getEquivalentProviderIds, getRelatedPlayerIds } from '@/lib/jobs/player-identity';
 import { selectDashboardGameweek } from '@/lib/dashboard/gameweek-selection';
+import { getBenchAndReserveIds, resolveBenchTeamIds } from '@/lib/dashboard/bench-teams';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { fetchLeagueRankMovements } from '@/lib/dashboard-league-rank-movements';
 import { fetchDashboardStatTrends } from '@/lib/dashboard-stat-trends';
@@ -169,11 +170,14 @@ async function getHandler(request: NextRequest) {
           .filter((id): id is number => id !== null)
       : [];
 
+    const benchAndReserveIds = getBenchAndReserveIds(lineupRow, starterIds, squadPlayerIds);
+
     // Collect all player IDs needed for prices and player profiles
     const allPricePlayerIds = Array.from(new Set([...squadPlayerIds, ...starterIds]));
     const allDetailPlayerIds = Array.from(
       new Set([
         ...starterIds,
+        ...benchAndReserveIds,
         ...(lineupRow?.captain_player_id ? [getPositivePlayerId(lineupRow.captain_player_id)].filter((id): id is number => id !== null) : []),
         ...(lineupRow?.vice_captain_player_id ? [getPositivePlayerId(lineupRow.vice_captain_player_id)].filter((id): id is number => id !== null) : []),
       ])
@@ -221,6 +225,7 @@ async function getHandler(request: NextRequest) {
 
     // Build players lookup map
     const playerMap = new Map((playersRes.data ?? []).map((p) => [p.id, p]));
+    const benchTeamIds = resolveBenchTeamIds(benchAndReserveIds, playerMap);
     const starterProviderIds = starterIds
       .map((id) => playerMap.get(id)?.data_provider_id ?? null);
     const equivalentProviderIds = getEquivalentProviderIds(...starterProviderIds);
@@ -407,6 +412,7 @@ async function getHandler(request: NextRequest) {
       captain,
       viceCaptain,
       starters,
+      benchTeamIds,
       hasCompleteLineup:
         hasCompleteSeasonLineup || (starters.length === 5 && Boolean(captain)),
       leagueStandings: leagues || [],

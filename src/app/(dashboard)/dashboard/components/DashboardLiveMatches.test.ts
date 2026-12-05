@@ -33,5 +33,39 @@ describe('DashboardLiveMatches', () => {
     expect(markup).toContain('linear-gradient(135deg');
     expect(markup).toContain('var(--surface)');
     expect(markup).toContain('var(--text-primary)');
+    expect(markup).toContain('Live Box Score');
+  });
+
+  it('shows Bench Players Playing when only bench players match a live fixture, and + Bench Players when starters also play', async () => {
+    (globalThis as typeof globalThis & { React: typeof React }).React = React;
+    const { DashboardLiveMatches } = await import('./DashboardLiveMatches');
+    const sampleMatch = {
+      id: 178,
+      status: 'live',
+      scheduled_at: '2026-12-05T15:00:00.000Z',
+      duration_seconds: 900,
+      radiant_team_id: 2,
+      dire_team_id: 50,
+      winner_team_id: null,
+      radiant_team: { id: 2, name: 'Team Yandex' },
+      dire_team: { id: 50, name: 'Natus Vincere' },
+      tournaments: { id: 3, name: 'Blast Slam', slug: 'blast-slam' },
+    };
+
+    const benchOnlyMarkup = renderToStaticMarkup(React.createElement(DashboardLiveMatches, {
+      matches: [sampleMatch],
+      userSquadTeamIds: [1, 24],
+      userBenchTeamIds: [2],
+    }));
+    expect(benchOnlyMarkup).toContain('Bench Players Playing');
+    expect(benchOnlyMarkup).not.toContain('Fantasy Starters Playing');
+
+    const startersAndBenchMarkup = renderToStaticMarkup(React.createElement(DashboardLiveMatches, {
+      matches: [sampleMatch],
+      userSquadTeamIds: [50],
+      userBenchTeamIds: [2],
+    }));
+    expect(startersAndBenchMarkup).toContain('Fantasy Starters Playing');
+    expect(startersAndBenchMarkup).toContain('+ Bench Players');
   });
 });

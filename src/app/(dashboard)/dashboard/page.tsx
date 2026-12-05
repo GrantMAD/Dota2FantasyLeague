@@ -6,6 +6,7 @@ import { getEquivalentProviderIds, getRelatedPlayerIds } from '@/lib/jobs/player
 import { getGameweekMatchProgress } from '@/lib/dashboard/gameweek-match-progress';
 import { fetchGameweekTournaments, isGameweekEndingSoon } from '@/lib/dashboard/gameweek-tournaments';
 import { selectDashboardGameweek } from '@/lib/dashboard/gameweek-selection';
+import { getBenchAndReserveIds, resolveBenchTeamIds } from '@/lib/dashboard/bench-teams';
 import { fetchLeagueRankMovements } from '@/lib/dashboard-league-rank-movements';
 import { fetchDashboardStatTrends } from '@/lib/dashboard-stat-trends';
 import { fetchHasCompleteSeasonLineup } from '@/lib/dashboard-onboarding';
@@ -203,10 +204,12 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
           .filter((id): id is number => id !== null)
       : [];
 
+    const benchAndReserveIds = getBenchAndReserveIds(lineupRow, starterIds, squadPlayerIds);
     const allPricePlayerIds = Array.from(new Set([...squadPlayerIds, ...starterIds]));
     const allDetailPlayerIds = Array.from(
       new Set([
         ...starterIds,
+        ...benchAndReserveIds,
         ...(lineupRow?.captain_player_id ? [getPositivePlayerId(lineupRow.captain_player_id)].filter((id): id is number => id !== null) : []),
         ...(lineupRow?.vice_captain_player_id ? [getPositivePlayerId(lineupRow.vice_captain_player_id)].filter((id): id is number => id !== null) : []),
       ])
@@ -240,6 +243,7 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
 
     const squadValue = squadPlayerIds.reduce((total, playerId) => total + (latestPrices.get(playerId) ?? 0), 0);
     const playerMap = new Map((playersRes.data ?? []).map((p) => [p.id, p]));
+    const benchTeamIds = resolveBenchTeamIds(benchAndReserveIds, playerMap);
     const starterProviderIds = starterIds
       .map((id) => playerMap.get(id)?.data_provider_id ?? null);
     const equivalentProviderIds = getEquivalentProviderIds(...starterProviderIds);
@@ -416,6 +420,7 @@ async function fetchDashboardData(userId: string): Promise<DashboardData | null>
       captain,
       viceCaptain,
       starters: starterObjects,
+      benchTeamIds,
       hasCompleteLineup:
         hasCompleteSeasonLineup || (starterObjects.length === 5 && Boolean(captain)),
       leagueStandings: leagues,

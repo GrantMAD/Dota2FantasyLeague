@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Radio, ArrowRight, Shield, Swords, Calendar } from 'lucide-react';
+import { Radio, ArrowRight, Shield, Swords, Calendar, Users } from 'lucide-react';
 import { TeamLogo } from '@/app/(dashboard)/matches/components/TeamLogo';
 import type { MatchData } from '@/app/(dashboard)/matches/components/MatchCard';
 
@@ -9,12 +9,14 @@ interface DashboardLiveMatchesProps {
   matches: MatchData[];
   loading?: boolean;
   userSquadTeamIds?: number[];
+  userBenchTeamIds?: number[];
 }
 
 export function DashboardLiveMatches({
   matches,
   loading = false,
   userSquadTeamIds = [],
+  userBenchTeamIds = [],
 }: DashboardLiveMatchesProps) {
   // If loading skeleton
   if (loading) {
@@ -106,9 +108,9 @@ export function DashboardLiveMatches({
           const radiantTag = match.radiant_team?.tag || radiantName.slice(0, 3).toUpperCase();
           const direTag = match.dire_team?.tag || direName.slice(0, 3).toUpperCase();
 
-          const hasUserPlayersRadiant = userSquadTeamIds.includes(match.radiant_team_id);
-          const hasUserPlayersDire = userSquadTeamIds.includes(match.dire_team_id);
-          const hasFantasyImpact = hasUserPlayersRadiant || hasUserPlayersDire;
+          const hasStarterImpact = userSquadTeamIds.includes(match.radiant_team_id) || userSquadTeamIds.includes(match.dire_team_id);
+          const hasBenchImpact = userBenchTeamIds.includes(match.radiant_team_id) || userBenchTeamIds.includes(match.dire_team_id);
+          const hasFantasyImpact = hasStarterImpact || hasBenchImpact;
 
           return (
             <Link
@@ -195,10 +197,20 @@ export function DashboardLiveMatches({
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs" style={{ borderColor: 'var(--border)' }}>
                 {hasFantasyImpact ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300">
-                    <Shield className="h-3 w-3" />
-                    Fantasy Starters Playing
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {hasStarterImpact ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                        <Shield className="h-3 w-3" />
+                        Fantasy Starters Playing
+                      </span>
+                    ) : null}
+                    {hasBenchImpact ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-1 font-semibold text-sky-700 dark:text-sky-300">
+                        <Users className="h-3 w-3" />
+                        {hasStarterImpact ? '+ Bench Players' : 'Bench Players Playing'}
+                      </span>
+                    ) : null}
+                  </div>
                 ) : (
                   <span className="flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
                     <Calendar className="h-3 w-3" />

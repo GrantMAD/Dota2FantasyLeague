@@ -173,6 +173,7 @@ export interface DashboardData {
   captain?: { name: string; primary_role?: string } | null;
   viceCaptain?: { name: string; primary_role?: string } | null;
   starters?: DashboardStarter[];
+  benchTeamIds?: number[];
   hasCompleteLineup?: boolean;
   leagueStandings: LeagueStanding[];
 }
