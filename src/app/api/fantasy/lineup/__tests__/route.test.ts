@@ -216,4 +216,58 @@ describe('PUT /api/fantasy/lineup boundary validation', () => {
     expect(await response.json()).toEqual({ error: message });
     expect(mockSupabaseServer).not.toHaveBeenCalled();
   });
+
+  it('returns the player display name and stored role when a starter mismatches the slot role', async () => {
+    const queryFor = (table: string) => {
+      const query: Record<string, jest.Mock> = {};
+      const chain = () => query;
+      query.select = jest.fn(chain);
+      query.eq = jest.fn(chain);
+      query.in = jest.fn(chain);
+      query.limit = jest.fn(chain);
+      query.maybeSingle = jest.fn(async () => {
+        if (table === 'gameweeks') return { data: { season_id: 12, status: 'active', deadline: null }, error: null };
+        if (table === 'fantasy_seasons') return { data: { id: 9, season_id: 12 }, error: null };
+        if (table === 'fantasy_squads') return { data: { id: 88 }, error: null };
+        return { data: null, error: null };
+      });
+      query.then = jest.fn((resolve: (value: unknown) => unknown) => {
+        if (table === 'fantasy_squad_members') {
+          return resolve({
+            data: [1, 2, 3, 333, 5].map((player_id) => ({ player_id, removed_date: null })),
+            error: null,
+          });
+        }
+        if (table === 'professional_players') {
+          return resolve({
+            data: [
+              { id: 1, primary_role: 'Carry', in_game_name: 'Yatoro', name: 'Yatoro' },
+              { id: 2, primary_role: 'Mid', in_game_name: 'Larl', name: 'Larl' },
+              { id: 3, primary_role: 'Offlane', in_game_name: 'elmo^^', name: 'elmo^^' },
+              { id: 333, primary_role: 'Carry', in_game_name: 'rue', name: 'rue' },
+              { id: 5, primary_role: 'Hard Support', in_game_name: 'tOfu', name: 'tOfu' },
+            ],
+            error: null,
+          });
+        }
+        return resolve({ data: [], error: null });
+      });
+      return query;
+    };
+    mockSupabaseServer.mockReturnValue({ from: queryFor });
+
+    const response = await PUT(request({
+      gameweekId: 8,
+      lineup: [
+        validLineup[0],
+        validLineup[1],
+        validLineup[2],
+        { playerId: 333, slot: 'support', isCaptain: false, isViceCaptain: false },
+        validLineup[4],
+      ],
+    }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'rue (Carry) does not match the support role.' });
+  });
 });

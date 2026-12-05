@@ -52,6 +52,25 @@ interface OpenDotaPlayerRow {
 }
 
 /**
+ * Determines the primary role to persist for an existing synced player.
+ * Preserves manual corrections when no specific provider role resolves, while upgrading
+ * fallback `'Carry'` or placeholder entries once a provider supplies a valid role.
+ */
+export function resolveSyncedPrimaryRole(params: {
+  existingRole?: string | null;
+  existingName?: string | null;
+  resolvedRole: string | null;
+}): string {
+  const { existingRole, existingName, resolvedRole } = params;
+  const hasPlaceholderName = !existingName || existingName.startsWith('Player (');
+  const isDefaultCarry = existingRole === 'Carry';
+  if ((hasPlaceholderName || isDefaultCarry) && resolvedRole) {
+    return resolvedRole;
+  }
+  return existingRole || resolvedRole || 'Carry';
+}
+
+/**
  * Sync players from data provider to database
  * Idempotent: Can be safely retried without duplication
  */
@@ -405,12 +424,11 @@ async function processSyncBatch(
           const finalRole = resolvedRole || 'Carry';
 
           if (existing) {
-            // Determine role to write:
-            // If existing role is missing or was default 'Carry' while provider has a specific role, use resolvedRole
-            const hasPlaceholderName = !existing.name || existing.name.startsWith('Player (');
-            const effectiveRole = (hasPlaceholderName && resolvedRole)
-              ? resolvedRole
-              : (existing.primary_role || resolvedRole || finalRole);
+            const effectiveRole = resolveSyncedPrimaryRole({
+              existingRole: existing.primary_role,
+              existingName: existing.name,
+              resolvedRole,
+            });
 
             // Prepare update data
             const updateData: Record<string, unknown> = {
@@ -799,19 +817,22 @@ function mapRawOpenDotaPlayersToPlayerData(rawPlayers: OpenDotaPlayerRow[]): Pla
     `(filtered out ${rawPlayers.length - activePlayers.length} inactive)`
   );
 
-  return activePlayers.map((player) => ({
-    id: String(player.account_id),
-    steamId: player.steamid ? String(player.steamid) : String(player.account_id),
-    name: player.name,
-    tag: player.team_tag || undefined,
-    country: player.country_code || player.loccountrycode || undefined,
-    roles: [roleMap[player.fantasy_role ?? 0] || 'Carry'],
-    team: player.team_id
-      ? { id: String(player.team_id), name: player.team_name || 'Independent' }
-      : undefined,
-    isActive: true,
-    profileUrl: player.profileurl || `https://opendota.com/players/${player.account_id}`,
-    imageUrl: player.avatarfull || player.avatarmedium || player.avatar || undefined,
-    lastUpdated: new Date(),
-  }));
+  return activePlayers.map((player) => {
+    const resolvedRole = roleMap[player.fantasy_role ?? 0];
+    return {
+      id: String(player.account_id),
+      steamId: player.steamid ? String(player.steamid) : String(player.account_id),
+      name: player.name,
+      tag: player.team_tag || undefined,
+      country: player.country_code || player.loccountrycode || undefined,
+      roles: resolvedRole ? [resolvedRole] : [],
+      team: player.team_id
+        ? { id: String(player.team_id), name: player.team_name || 'Independent' }
+        : undefined,
+      isActive: true,
+      profileUrl: player.profileurl || `https://opendota.com/players/${player.account_id}`,
+      imageUrl: player.avatarfull || player.avatarmedium || player.avatar || undefined,
+      lastUpdated: new Date(),
+    };
+  });
 }

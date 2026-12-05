@@ -3,11 +3,18 @@ import { verifyAuth, isAuthError } from '@/lib/auth-utils';
 import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
+import {
+  formatLineupSlotName,
+  isLineupStarterSlot,
+  isPlayerRoleCompatibleWithSlot,
+  LINEUP_SLOTS,
+  LINEUP_STARTER_SLOTS,
+  type LineupSlot,
+} from '@/lib/lineup-roles';
 
-
-const slots = ['carry', 'mid', 'offlane', 'support', 'hard_support', 'bench_1', 'bench_2', 'bench_3'] as const;
-type Slot = (typeof slots)[number];
-const starterSlots = ['carry', 'mid', 'offlane', 'support', 'hard_support'] as const;
+const slots = LINEUP_SLOTS;
+type Slot = LineupSlot;
+const starterSlots = LINEUP_STARTER_SLOTS;
 
 interface LineupInput {
   playerId: number;
@@ -200,22 +207,27 @@ async function putHandler(request: NextRequest) {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: players, error: playersError } = await (supabase.from('professional_players') as any)
-      .select('id, primary_role')
+      .select('id, primary_role, in_game_name, name')
       .in('id', playerIds);
     if (playersError) return NextResponse.json({ error: 'Failed to validate lineup player roles.' }, { status: 500 });
-    const playerRoleById = new Map<number, string>((players ?? []).map((player: { id: number; primary_role: string | null }) => [Number(player.id), player.primary_role ?? '']));
-    const requiredRoleBySlot: Partial<Record<Slot, string>> = {
-      carry: 'carry',
-      mid: 'mid',
-      offlane: 'offlane',
-    };
-    for (const entry of lineup.filter((item) => starterSlots.includes(item.slot as (typeof starterSlots)[number]))) {
-      const role = (playerRoleById.get(entry.playerId) ?? '').trim().toLowerCase().replaceAll(' ', '_');
-      const roleIsValid =
-        requiredRoleBySlot[entry.slot] === role ||
-        ((entry.slot === 'support' || entry.slot === 'hard_support') && (role === 'support' || role === 'hard_support'));
-      if (!roleIsValid) {
-        return NextResponse.json({ error: `Player ${entry.playerId} does not match the ${entry.slot.replaceAll('_', ' ')} role.` }, { status: 400 });
+    const playerInfoById = new Map<number, { role: string | null; label: string }>(
+      (players ?? []).map((player: { id: number; primary_role: string | null; in_game_name?: string | null; name?: string | null }) => [
+        Number(player.id),
+        {
+          role: player.primary_role ?? null,
+          label: player.in_game_name || player.name || `Player ${player.id}`,
+        },
+      ]),
+    );
+    for (const entry of lineup.filter((item) => isLineupStarterSlot(item.slot))) {
+      const playerInfo = playerInfoById.get(entry.playerId);
+      if (!isPlayerRoleCompatibleWithSlot(playerInfo?.role, entry.slot)) {
+        const playerLabel = playerInfo?.label ?? `Player ${entry.playerId}`;
+        const roleDetail = playerInfo?.role ? ` (${playerInfo.role})` : '';
+        return NextResponse.json(
+          { error: `${playerLabel}${roleDetail} does not match the ${formatLineupSlotName(entry.slot)} role.` },
+          { status: 400 },
+        );
       }
     }
 

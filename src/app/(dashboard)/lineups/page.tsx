@@ -12,6 +12,7 @@ import { canOptimizeImage } from '@/lib/optimized-image';
 import { ArrowRight, Check, CircleAlert, Info, UserCheck, TrendingUp, TrendingDown, Minus, Clock, ShieldCheck, Lock, Sparkles, ChevronDown, Users, Zap } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { useAccessibleDialog } from '@/components/use-accessible-dialog';
+import { formatLineupSlotName, isPlayerRoleCompatibleWithSlot, LINEUP_STARTER_SLOTS } from '@/lib/lineup-roles';
 import type { ChipType, ChipStatus, FantasyPlayer as LineupPlayer, LineupEntry } from '@/types/fantasy';
 
 interface LineupGameweekOption {
@@ -403,6 +404,23 @@ export default function LineupsPage() {
       return;
     }
 
+    const mismatchedStarter = lineup.find((entry) =>
+      LINEUP_STARTER_SLOTS.includes(entry.slot as (typeof LINEUP_STARTER_SLOTS)[number])
+      && entry.professional_players
+      && !isPlayerRoleCompatibleWithSlot(entry.professional_players.primary_role, entry.slot)
+    );
+    if (mismatchedStarter?.professional_players) {
+      const playerName = mismatchedStarter.professional_players.in_game_name || mismatchedStarter.professional_players.name;
+      const roleDetail = mismatchedStarter.professional_players.primary_role
+        ? ` (${mismatchedStarter.professional_players.primary_role})`
+        : '';
+      toast.error(
+        'Role Mismatch in Lineup',
+        `${playerName}${roleDetail} does not match the ${formatLineupSlotName(mismatchedStarter.slot)} role. Replace this starter before saving.`,
+      );
+      return;
+    }
+
     const selectedDeadline = availableGameweeks.find((gameweek) => gameweek.id === gameweekId)?.deadline;
     if (selectedDeadline) {
       const timeUntilDeadline = new Date(selectedDeadline).getTime() - Date.now();
@@ -530,14 +548,7 @@ export default function LineupsPage() {
   // Filter owned players matching a specific slot role
   // Support and Hard Support both accept Support & Hard Support players interchangeably
   const getEligiblePlayersForSlot = (slot: string) => {
-    return ownedPlayers.filter((player) => {
-      const role = player.primary_role;
-      if (slot === 'carry') return role === 'Carry';
-      if (slot === 'mid') return role === 'Mid';
-      if (slot === 'offlane') return role === 'Offlane';
-      if (slot === 'support' || slot === 'hard_support') return role === 'Support' || role === 'Hard Support';
-      return true; // Bench accepts any role
-    });
+    return ownedPlayers.filter((player) => isPlayerRoleCompatibleWithSlot(player.primary_role, slot));
   };
 
   return (
@@ -969,20 +980,36 @@ export default function LineupsPage() {
                     {['carry', 'mid', 'offlane', 'support', 'hard_support'].map((slot, index) => {
                       const selected = lineup.find((entry) => entry.slot === slot);
                       const eligiblePlayers = getEligiblePlayersForSlot(slot);
+                      const roleMismatch = Boolean(
+                        selected?.professional_players
+                        && !isPlayerRoleCompatibleWithSlot(selected.professional_players.primary_role, slot),
+                      );
                       const displayRole = slot === 'support' ? 'Support (Pos 4)' : slot === 'hard_support' ? 'Hard Support (Pos 5)' : slot.replace('_', ' ');
                       return (
                         <div
                           key={slot}
                           data-guide={index === 0 ? 'lineup-first-slot' : undefined}
-                          className="rounded-xl border p-4 transition-all hover:border-cyan-500/40" style={{ background: "var(--surface-raised)", borderColor: "var(--border)" }}
+                          className={`rounded-xl border p-4 transition-all ${
+                            roleMismatch
+                              ? 'border-rose-400/70 dark:border-rose-500/50'
+                              : 'hover:border-cyan-500/40'
+                          }`}
+                          style={{
+                            background: 'var(--surface-raised)',
+                            borderColor: roleMismatch ? undefined : 'var(--border)',
+                          }}
                         >
-                          <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center justify-between gap-2 mb-2">
                             <label htmlFor={`lineup-${slot}`} className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                               {displayRole}
                             </label>
-                            {eligiblePlayers.length === 0 && (
+                            {roleMismatch ? (
+                              <span className="rounded-full border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300">
+                                Role mismatch ({selected?.professional_players?.primary_role || 'Unassigned'})
+                              </span>
+                            ) : eligiblePlayers.length === 0 ? (
                               <span className="text-[11px] text-amber-400/80">No {displayRole} in your squad</span>
-                            )}
+                            ) : null}
                           </div>
                           <select
                             id={`lineup-${slot}`}
@@ -998,6 +1025,11 @@ export default function LineupsPage() {
                             className="w-full rounded-xl border px-3.5 py-2 text-sm font-medium focus:border-cyan-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50" style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text-primary)" }}
                           >
                             <option value="">Select player ({displayRole})</option>
+                            {roleMismatch && selected?.professional_players ? (
+                              <option value={selected.player_id} disabled>
+                                {selected.professional_players.in_game_name || selected.professional_players.name} ({selected.professional_players.primary_role || 'Unassigned'} — replace starter)
+                              </option>
+                            ) : null}
                             {eligiblePlayers.map((player) => {
                               const trendSymbol = player.form_trend === 'up' ? '▲' : player.form_trend === 'down' ? '▼' : '▬';
                               const priceStr = player.current_price != null ? formatPlayerPrice(player.current_price) : '';
