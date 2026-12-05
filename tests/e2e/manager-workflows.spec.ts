@@ -229,6 +229,72 @@ test.describe('manager fantasy workflows', () => {
     await expect(page.locator('#lineup-carry')).toBeDisabled();
   });
 
+  test('requires confirmation before activating the season Wildcard', async ({ page }) => {
+    await installFallbackRoutes(page);
+    const ownedPlayers = players.slice(0, 8).map((player) => ({
+      ...player,
+      availability_status: 'available',
+      availability_reason: null,
+    }));
+    let wildcardRequestCount = 0;
+
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: ownedPlayers.map((player) => player.id),
+          ownedPlayers,
+          ownedPlayerCosts: ownedPlayers.map((player) => ({ playerId: player.id, cost: player.current_price })),
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: players, total: players.length }),
+      });
+    });
+    await page.route('**/api/fantasy/wildcard', async (route) => {
+      wildcardRequestCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ gameweekNumber: 12 }),
+      });
+    });
+
+    await signIn(page);
+    await page.goto('/transfers');
+
+    const squadPanel = page.locator('section').filter({ hasText: 'Your Squad' });
+    await expect(squadPanel.getByRole('button', { name: /Carry One/ })).toBeVisible();
+    const playWildcardButton = page.getByRole('button', { name: 'Play Wildcard' });
+    await playWildcardButton.click();
+    const confirmation = page.getByRole('alertdialog', { name: 'Confirm Wildcard Activation' });
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation.getByText(/once-per-season chip/i)).toBeVisible();
+    expect(wildcardRequestCount).toBe(0);
+
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(playWildcardButton).toBeFocused();
+    expect(wildcardRequestCount).toBe(0);
+
+    await playWildcardButton.click();
+    await page.getByRole('alertdialog', { name: 'Confirm Wildcard Activation' })
+      .getByRole('button', { name: 'Confirm Wildcard' }).click();
+
+    await expect(page.getByText('Wildcard Played')).toBeVisible();
+    await expect(page.getByText('Wildcard used in Gameweek 12.')).toBeVisible();
+    expect(wildcardRequestCount).toBe(1);
+  });
+
   test('completes a role-matched player transfer and updates the budget and transfer count', async ({ page }) => {
     let transferRequest: { fantasySeasonId?: number; transfersIn?: number[]; transfersOut?: number[] } | null = null;
     let ownedDetailsResolved = false;

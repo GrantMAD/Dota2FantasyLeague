@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useToast } from '@/components/Toast';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 import { DifferentialScoutPanel } from '@/components/DifferentialScoutPanel';
 import { DataFreshnessBadge } from '@/components/DataFreshnessBadge';
 import { PageSkeleton } from '@/components/PageSkeleton';
@@ -71,6 +72,16 @@ function TransfersPageContent() {
   const [selectedPlayerIn, setSelectedPlayerIn] = useState<number | null>(null);
   const [selectedPlayerOut, setSelectedPlayerOut] = useState<number | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [wildcardConfirmationOpen, setWildcardConfirmationOpen] = useState(false);
+  const wildcardCancelRef = useRef<HTMLButtonElement>(null);
+  const closeWildcardConfirmation = () => {
+    if (!actionLoading) setWildcardConfirmationOpen(false);
+  };
+  const wildcardConfirmationDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: wildcardConfirmationOpen,
+    onClose: closeWildcardConfirmation,
+    initialFocusRef: wildcardCancelRef,
+  });
 
   // Pagination state
   const [page, setPage] = useState(1);
@@ -636,6 +647,11 @@ function TransfersPageContent() {
       toast.info('No Squad', 'Create a fantasy team before using the wildcard.');
       return;
     }
+    if (wildcardUsed) {
+      toast.info('Wildcard Already Used', 'Your season Wildcard has already been played.');
+      setWildcardConfirmationOpen(false);
+      return;
+    }
     setActionLoading(true);
     try {
       const response = await fetchWithAuth('/api/fantasy/wildcard', {
@@ -653,12 +669,21 @@ function TransfersPageContent() {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('fantasy:stats-updated'));
       }
+      setWildcardConfirmationOpen(false);
       toast.success('Wildcard Played', 'Unlimited free transfers are now active.');
     } catch (err) {
       toast.error('Wildcard Failed', err instanceof Error ? err.message : 'Wildcard activation failed');
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const requestWildcardActivation = () => {
+    if (!fantasySeasonId) {
+      toast.info('No Squad', 'Create a fantasy team before using the wildcard.');
+      return;
+    }
+    setWildcardConfirmationOpen(true);
   };
 
   return (
@@ -712,7 +737,7 @@ function TransfersPageContent() {
           <button
             type="button"
             disabled={actionLoading}
-            onClick={activateWildcard}
+            onClick={requestWildcardActivation}
             className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors shadow-md disabled:opacity-50"
           >
             <Zap className="h-3.5 w-3.5 fill-current" />
@@ -736,6 +761,54 @@ function TransfersPageContent() {
             </div>
           </div>
           <span className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wider">Used</span>
+        </div>
+      )}
+
+      {wildcardConfirmationOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
+          <div
+            ref={wildcardConfirmationDialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="wildcard-confirmation-title"
+            aria-describedby="wildcard-confirmation-description wildcard-confirmation-warning"
+            tabIndex={-1}
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-amber-500/30 bg-[var(--surface)] shadow-2xl"
+          >
+            <div className="border-b border-[var(--border)] bg-[var(--surface-raised)] px-6 py-4">
+              <h2 id="wildcard-confirmation-title" className="flex items-center gap-2 text-lg font-bold text-[var(--text-primary)]">
+                <Sparkles className="h-5 w-5 text-amber-400" aria-hidden="true" />
+                Confirm Wildcard Activation
+              </h2>
+            </div>
+            <div className="space-y-4 p-6">
+              <p id="wildcard-confirmation-description" className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                Playing the Wildcard activates unlimited free transfers for this gameweek.
+              </p>
+              <div id="wildcard-confirmation-warning" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+                <strong>Once-per-season chip:</strong> Confirming uses your Wildcard immediately. This action cannot be undone.
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 border-t border-[var(--border)] bg-[var(--surface-raised)] px-6 py-4">
+              <button
+                ref={wildcardCancelRef}
+                type="button"
+                onClick={closeWildcardConfirmation}
+                disabled={actionLoading}
+                className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void activateWildcard()}
+                disabled={actionLoading}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {actionLoading ? 'Activating...' : 'Confirm Wildcard'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
