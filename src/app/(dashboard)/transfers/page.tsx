@@ -607,6 +607,30 @@ function TransfersPageContent() {
     }
   };
 
+  const selectScoutPlayer = async (playerId: number) => {
+    let incoming = players.find((player) => player.id === playerId) ||
+      (quickAddPlayer?.id === playerId ? quickAddPlayer : null);
+
+    if (!incoming) {
+      const response = await fetchWithAuth(`/api/players?ids=${playerId}&show_all=true`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Failed to load the selected player.');
+      const matchingPlayers = Array.isArray(data.data) ? data.data as TransferPlayer[] : [];
+      incoming = matchingPlayers.find((player) => player.id === playerId) ?? null;
+    }
+
+    if (!incoming) throw new Error('The selected player is no longer available.');
+    if (ownedPlayerIds.includes(playerId)) {
+      throw new Error('This player is already in your squad.');
+    }
+    if (incoming.availability_status?.toLowerCase() !== 'available') {
+      throw new Error('This player is no longer available for transfer.');
+    }
+
+    setQuickAddPlayer(incoming);
+    setSelectedPlayerIn(playerId);
+  };
+
   const activateWildcard = async () => {
     if (!fantasySeasonId) {
       toast.info('No Squad', 'Create a fantasy team before using the wildcard.');
@@ -753,7 +777,7 @@ function TransfersPageContent() {
 
       <DifferentialScoutPanel
         selectedPlayerInId={selectedPlayerIn}
-        onSelectPlayerIn={(id) => setSelectedPlayerIn(id)}
+        onSelectPlayerIn={selectScoutPlayer}
         defaultCollapsed
       />
 

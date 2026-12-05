@@ -33,7 +33,7 @@ export interface RecommendationItem {
 
 interface DifferentialScoutPanelProps {
   selectedPlayerInId?: number | null;
-  onSelectPlayerIn?: (playerId: number) => void;
+  onSelectPlayerIn?: (playerId: number) => void | Promise<void>;
   defaultCollapsed?: boolean;
 }
 
@@ -94,15 +94,20 @@ export function DifferentialScoutPanel({
     };
   }, []);
 
-  const handleSelect = (rec: RecommendationItem) => {
-    setLastSelectedPlayer(rec);
-    if (onSelectPlayerIn) {
-      onSelectPlayerIn(rec.id);
+  const handleSelect = async (rec: RecommendationItem) => {
+    try {
+      await onSelectPlayerIn?.(rec.id);
+      setLastSelectedPlayer(rec);
+      toast.success(
+        `${rec.in_game_name || rec.name} added to Transfer In!`,
+        'Scroll down to Trade Review to review and confirm your swap.'
+      );
+    } catch (error: unknown) {
+      toast.error(
+        'Unable to select player',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
     }
-    toast.success(
-      `${rec.in_game_name || rec.name} added to Transfer In!`,
-      'Scroll down to Trade Review to review and confirm your swap.'
-    );
   };
 
   const scrollToReview = () => {

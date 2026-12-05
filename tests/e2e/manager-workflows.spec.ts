@@ -281,4 +281,103 @@ test.describe('manager fantasy workflows', () => {
     await expect(page.getByText('Free Transfers').locator('..').getByText('1', { exact: true })).toBeVisible();
     expect(transferRequest).toEqual({ fantasySeasonId: 1, transfersIn: [9], transfersOut: [1] });
   });
+
+  test('loads an off-page Differential Scout player into Trade Review', async ({ page }) => {
+    await installFallbackRoutes(page);
+    const ownedPlayers = players.slice(0, 8).map((player) => ({
+      ...player,
+      availability_status: 'available',
+      availability_reason: null,
+    }));
+    const scoutedPlayer = {
+      id: 99,
+      name: 'Off-page Carry',
+      in_game_name: 'Off-page Carry',
+      primary_role: 'Carry',
+      current_price: 11,
+      recent_points: 18,
+      profile_image_url: null,
+      availability_status: 'available',
+      availability_reason: null,
+      professional_teams: { name: 'Team Scout' },
+    };
+    let scoutedPlayerFetched = false;
+
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: ownedPlayers.map((player) => player.id),
+          ownedPlayers,
+          ownedPlayerCosts: ownedPlayers.map((player) => ({ playerId: player.id, cost: player.current_price })),
+        }),
+      });
+    });
+    await page.route('**/api/players/recommendations', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          recommendations: [{
+            id: scoutedPlayer.id,
+            name: scoutedPlayer.name,
+            in_game_name: scoutedPlayer.in_game_name,
+            primary_role: scoutedPlayer.primary_role,
+            current_price: scoutedPlayer.current_price,
+            ownership_percentage: 2.4,
+            recommendation_type: 'differential',
+            reason: 'Strong recent scores at low ownership.',
+            recent_average_points: 18,
+            recent_gameweeks: 3,
+          }],
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      const url = new URL(route.request().url());
+      const requestedIds = url.searchParams.get('ids');
+      if (requestedIds === '99') {
+        scoutedPlayerFetched = true;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [scoutedPlayer], total: 1 }),
+        });
+        return;
+      }
+      if (requestedIds) {
+        const ids = requestedIds.split(',').map(Number);
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: ownedPlayers.filter((player) => ids.includes(player.id)) }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [players[8]], total: 1 }),
+      });
+    });
+
+    await signIn(page);
+    await page.goto('/transfers');
+
+    const squadPanel = page.locator('section').filter({ hasText: 'Your Squad' });
+    await squadPanel.getByRole('button', { name: /Carry One/ }).click();
+    await page.getByRole('button', { name: /Differential Scout & Recommendations/ }).click();
+    await page.getByRole('button', { name: 'Select as Transfer In' }).click();
+
+    await expect.poll(() => scoutedPlayerFetched).toBe(true);
+    const tradeReview = page.locator('#trade-review-section');
+    await expect(tradeReview.getByText('Off-page Carry', { exact: true })).toBeVisible();
+    await expect(tradeReview.getByText('Role match')).toBeVisible();
+    await expect(tradeReview.getByRole('button', { name: 'Confirm Transfer' })).toBeEnabled();
+  });
 });
