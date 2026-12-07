@@ -27,11 +27,9 @@ describe('DashboardLiveMatches', () => {
     expect(markup).toContain(radiantName);
     expect(markup).toContain(direName);
     expect(markup).toContain('overflow-wrap:anywhere');
-    expect(markup).toContain('grid-cols-1 gap-4 md:grid-cols-2');
-    expect(markup).toContain('border-b border-red-500/20');
-    expect(markup).toContain('bg-red-500/60');
-    expect(markup).toContain('linear-gradient(135deg');
-    expect(markup).toContain('var(--surface)');
+    expect(markup).toContain('grid-cols-1 gap-3.5 md:grid-cols-2');
+    expect(markup).toContain('from-rose-500 via-orange-500 to-amber-500');
+    expect(markup).toContain('var(--surface-raised)');
     expect(markup).toContain('var(--text-primary)');
     expect(markup).toContain('Live Box Score');
   });
