@@ -1079,7 +1079,7 @@ function SettingsContent() {
                   </p>
                   <div className="mt-4">
                     <Link
-                      href="/support"
+                      href="/report-issue"
                       className="inline-flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-500/20 dark:text-rose-300"
                     >
                       Contact support

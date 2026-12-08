@@ -57,6 +57,52 @@ test.describe('uncovered shared UI', () => {
     await expect(page.getByText(/browse public leagues or join a private league/)).toBeVisible();
   });
 
+  test('help role-benchmarks link opens the matching Rules section', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+    await page.goto('/help');
+
+    await page.getByRole('link', { name: 'View role benchmarks in Rules →' }).click();
+
+    await expect(page).toHaveURL(/\/rules#roles$/);
+    await expect(page.getByRole('heading', { name: 'Role benchmarks at a glance' })).toBeInViewport();
+  });
+
+  test('Settings contact-support link opens the private support-report form', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.route('**/api/user/profile', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          profile: {
+            id: e2eManager.id,
+            username: 'e2e-manager',
+            email: e2eManager.email,
+            display_name: 'E2E Manager',
+            avatar_url: null,
+            bio: null,
+            country_code: 'US',
+            timezone: 'America/New_York',
+            email_notifications: true,
+            push_notifications: true,
+          },
+        }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/settings?section=security');
+
+    const supportLink = page.getByRole('link', { name: 'Contact support' });
+    await expect(supportLink).toHaveAttribute('href', '/report-issue');
+    await supportLink.click();
+
+    await expect(page).toHaveURL(/\/report-issue$/);
+    await expect(page.getByRole('heading', { name: 'Report an issue' })).toBeVisible();
+  });
+
   test('opens the command palette, searches, and navigates to a player', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);

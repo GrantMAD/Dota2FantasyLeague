@@ -577,7 +577,7 @@ export default function RulesPage() {
         </section>
 
         <div className="mt-8">
-          <h3 className="mb-3 text-lg font-bold text-[var(--text-primary)]">Role benchmarks at a glance</h3>
+          <h3 id="roles" className="mb-3 scroll-mt-24 text-lg font-bold text-[var(--text-primary)]">Role benchmarks at a glance</h3>
           <p className="mb-4 text-sm text-[var(--text-secondary)]">These are the default reference stats used to scale role-adjusted scoring. Last-hit expectations are per minute; the other values are per match.</p>
           <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
             <table className="w-full min-w-180 text-left text-xs">
