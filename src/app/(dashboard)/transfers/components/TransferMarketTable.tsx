@@ -23,6 +23,7 @@ import {
 interface TransferMarketTableProps {
   loading: boolean;
   error: string | null;
+  onRetry: () => void;
   displayedPlayers: TransferPlayer[];
   ownedPlayerIds: number[];
   buildingSelections: ReadonlyMap<number, TransferPlayer>;
@@ -48,6 +49,7 @@ interface TransferMarketTableProps {
 export function TransferMarketTable({
   loading,
   error,
+  onRetry,
   displayedPlayers,
   ownedPlayerIds,
   buildingSelections,
@@ -70,8 +72,16 @@ export function TransferMarketTable({
   return (
         <div className="lg:col-span-3">
           {error && (
-            <div className="bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 px-4 py-3 rounded-xl mb-6 text-sm" role="alert">
-              {error}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-rose-500/10 border border-rose-500/30 text-rose-800 dark:text-rose-200 px-4 py-3 rounded-xl mb-6 text-sm" role="alert">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={onRetry}
+                disabled={loading}
+                className="shrink-0 rounded-lg border border-rose-500/40 px-3 py-1.5 font-semibold hover:bg-rose-500/10 disabled:cursor-wait disabled:opacity-60"
+              >
+                {loading ? 'Retrying…' : 'Retry'}
+              </button>
             </div>
           )}
 
@@ -155,6 +165,12 @@ export function TransferMarketTable({
                         <td className="px-3 py-3 xl:px-4"><div className="mx-auto h-8 w-8 rounded-lg bg-[var(--surface-muted)] xl:h-8 xl:w-20" /></td>
                       </tr>
                     ))
+                  ) : error ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-[var(--text-muted)]">
+                        The player market could not be loaded.
+                      </td>
+                    </tr>
                   ) : displayedPlayers.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-4 py-8 text-center text-[var(--text-muted)]">No players found matching your criteria.</td>

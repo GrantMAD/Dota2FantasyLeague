@@ -138,10 +138,12 @@ function getLineupSignature(entries: LineupEntry[]): string {
 
 export default function LineupsPage() {
   const toast = useToast();
-  const toastError = toast.error;
   const [tcStatus, setTcStatus] = useState<ChipStatus | null>(null);
   const [bbStatus, setBbStatus] = useState<ChipStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [failedGameweekId, setFailedGameweekId] = useState<number | null>(null);
+  const [hasLoadedFantasyContext, setHasLoadedFantasyContext] = useState(false);
   const [activeModal, setActiveModal] = useState<ChipType>(null);
   const [activating, setActivating] = useState(false);
   const chipCancelRef = useRef<HTMLButtonElement>(null);
@@ -188,6 +190,9 @@ export default function LineupsPage() {
   const lineupIsDirty = getLineupSignature(lineup) !== getLineupSignature(savedLineup);
 
   const loadFantasyContext = useCallback(async (requestedGameweekId?: number) => {
+    setLoading(true);
+    setLoadError(null);
+    setFailedGameweekId(null);
     try {
       const endpoint = requestedGameweekId
         ? `/api/fantasy/context?gameweekId=${requestedGameweekId}`
@@ -221,12 +226,14 @@ export default function LineupsPage() {
         benchBoostGameweekId: data.chips.benchBoostGameweekId,
         benchBoostGameweekNumber: data.chips.benchBoostGameweekNumber,
       } : null);
+      setHasLoadedFantasyContext(true);
     } catch (err) {
-      toastError('Load Error', err instanceof Error ? err.message : 'Unable to load fantasy lineup');
+      setLoadError(err instanceof Error ? err.message : 'Unable to load fantasy lineup');
+      setFailedGameweekId(requestedGameweekId ?? null);
     } finally {
       setLoading(false);
     }
-  }, [toastError]);
+  }, []);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -363,6 +370,10 @@ export default function LineupsPage() {
     const selectedGameweekId = pendingGameweekId;
     setPendingGameweekId(null);
     loadGameweek(selectedGameweekId);
+  };
+
+  const retryFantasyContext = () => {
+    void loadFantasyContext(failedGameweekId ?? undefined);
   };
 
   const clearSlot = (slot: string) => {
@@ -917,6 +928,24 @@ export default function LineupsPage() {
       {/* Main Roster Lineup Container */}
       <div className="w-full">
         <div className="rounded-2xl border p-4 sm:p-6 shadow-sm" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+            {loadError && (
+              <div role="alert" className="mb-6 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-800 dark:text-rose-200">
+                <p>{loadError}</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  {hasLoadedFantasyContext
+                    ? 'Your last successfully loaded lineup is still shown.'
+                    : 'Your squad could not be loaded, so an empty-squad message is not available.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={retryFantasyContext}
+                  disabled={loading}
+                  className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 font-semibold hover:bg-rose-500/10 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {loading ? 'Retrying…' : 'Retry'}
+                </button>
+              </div>
+            )}
             {lineupLocked && (
               <div
                 className="mb-6 flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-800 dark:text-red-200"
@@ -955,6 +984,10 @@ export default function LineupsPage() {
                     ))}
                   </div>
                 </div>
+              </div>
+            ) : loadError && !hasLoadedFantasyContext ? (
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-5 py-10 text-center text-sm text-[var(--text-secondary)]">
+                Retry loading your squad to view or edit your lineup.
               </div>
             ) : ownedPlayers.length === 0 ? (
               <div data-guide="lineup-empty" className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-raised)] px-6 py-12 text-center sm:px-10">

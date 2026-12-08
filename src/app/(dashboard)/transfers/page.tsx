@@ -42,7 +42,8 @@ function TransfersPageContent() {
   const currentQuickAddPlayerOutId = useRef<number | null>(quickAddPlayerOutId);
   const [players, setPlayers] = useState<TransferPlayer[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [marketError, setMarketError] = useState<string | null>(null);
+  const [marketRetryCount, setMarketRetryCount] = useState(0);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>(() => {
     const requestedRole = searchParams.get('role');
@@ -60,6 +61,8 @@ function TransfersPageContent() {
   const [ownedPlayerIds, setOwnedPlayerIds] = useState<number[]>([]);
   const [ownedPlayerCosts, setOwnedPlayerCosts] = useState<Map<number, number>>(new Map());
   const [transferContextReady, setTransferContextReady] = useState(false);
+  const [transferContextError, setTransferContextError] = useState<string | null>(null);
+  const [transferContextRetryCount, setTransferContextRetryCount] = useState(0);
   const [transferSuggestions, setTransferSuggestions] = useState<TransferSuggestion[]>([]);
   const [transferSuggestionsSummary, setTransferSuggestionsSummary] = useState<TransferSuggestionSummary | null>(null);
   const [transferSuggestionsLoading, setTransferSuggestionsLoading] = useState(false);
@@ -99,6 +102,8 @@ function TransfersPageContent() {
   useEffect(() => {
     let cancelled = false;
     async function fetchContext() {
+      setTransferContextReady(false);
+      setTransferContextError(null);
       try {
         const contextRes = await fetchWithAuth('/api/fantasy/transfer-context');
         const context = await contextRes.json();
@@ -144,7 +149,7 @@ function TransfersPageContent() {
         }
       } catch (err: unknown) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load transfer context');
+          setTransferContextError(err instanceof Error ? err.message : 'Failed to load transfer context');
         }
       } finally {
         if (!cancelled) setTransferContextReady(true);
@@ -155,7 +160,7 @@ function TransfersPageContent() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [transferContextRetryCount]);
 
   useEffect(() => {
     currentQuickAddPlayerId.current = quickAddPlayerId;
@@ -305,6 +310,7 @@ function TransfersPageContent() {
     const timeoutId = setTimeout(async () => {
       try {
         setLoading(true);
+        setMarketError(null);
         const queryParams = new URLSearchParams({
           limit: pageSize.toString(),
           offset: ((page - 1) * pageSize).toString(),
@@ -323,7 +329,7 @@ function TransfersPageContent() {
         setTotalPlayers(data.total || 0);
       } catch (err: unknown) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load players');
+          setMarketError(err instanceof Error ? err.message : 'Failed to load players');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -334,7 +340,7 @@ function TransfersPageContent() {
       cancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [search, roleFilter, page, sortBy, sortDesc]);
+  }, [search, roleFilter, page, sortBy, sortDesc, marketRetryCount]);
 
   const openPlayerModal = async (playerSummary: TransferPlayer) => {
     setModalPlayer(playerSummary);
@@ -686,6 +692,28 @@ function TransfersPageContent() {
     setWildcardConfirmationOpen(true);
   };
 
+  if (transferContextError || !transferContextReady) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12">
+        {!transferContextError ? (
+          <PageSkeleton label="Loading transfer context" lines={5} className="mx-auto max-w-2xl" />
+        ) : null}
+        {transferContextError ? (
+          <div role="alert" className="mx-auto mt-4 max-w-2xl rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-800 dark:text-rose-200">
+            <p>{transferContextError}</p>
+            <button
+              type="button"
+              onClick={() => setTransferContextRetryCount((count) => count + 1)}
+              className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 font-semibold hover:bg-rose-500/10"
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4">
@@ -911,7 +939,8 @@ function TransfersPageContent() {
         />
         <TransferMarketTable
           loading={loading}
-          error={error}
+          error={marketError}
+          onRetry={() => setMarketRetryCount((count) => count + 1)}
           displayedPlayers={displayedPlayers}
           ownedPlayerIds={ownedPlayerIds}
           buildingSelections={buildingSelections}

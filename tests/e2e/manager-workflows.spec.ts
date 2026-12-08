@@ -134,6 +134,227 @@ function completeLineup() {
 }
 
 test.describe('manager fantasy workflows', () => {
+  test('keeps lineup load failures distinct from an empty squad and retries context', async ({ page }) => {
+    let contextRequests = 0;
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context*', async (route) => {
+      contextRequests += 1;
+      if (contextRequests === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Test lineup context failure' }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...lineupContext(), ownedPlayers: [], lineup: [] }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/lineups');
+
+    await expect(page.getByText('Test lineup context failure', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your lineup starts with a squad')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByText('Your lineup starts with a squad')).toBeVisible();
+    expect(contextRequests).toBeGreaterThanOrEqual(2);
+  });
+
+  test('preserves the last loaded lineup when another gameweek fails to load', async ({ page }) => {
+    const requestedGameweeks: number[] = [];
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context*', async (route) => {
+      const requestedGameweekId = Number(new URL(route.request().url()).searchParams.get('gameweekId') || 12);
+      requestedGameweeks.push(requestedGameweekId);
+      if (requestedGameweekId === 13 && requestedGameweeks.filter((id) => id === 13).length === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Test upcoming gameweek failure' }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...lineupContext(false, requestedGameweekId),
+          lineup: requestedGameweekId === 12 ? completeLineup() : [],
+        }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/lineups');
+    await expect(page.locator('#lineup-gameweek')).toHaveValue('12');
+    await page.locator('#lineup-gameweek').selectOption('13');
+
+    await expect(page.getByText('Test upcoming gameweek failure', { exact: true })).toBeVisible();
+    await expect(page.locator('#lineup-gameweek')).toHaveValue('12');
+    await expect(page.getByLabel('Captain · 2x points')).toHaveValue('4');
+    await expect(page.getByText('Your last successfully loaded lineup is still shown.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.locator('#lineup-gameweek')).toHaveValue('13');
+    await expect(page.getByText('Test upcoming gameweek failure', { exact: true })).toHaveCount(0);
+    expect(requestedGameweeks).toEqual([12, 13, 13]);
+  });
+
+  test('keeps squad load failures distinct from an empty squad and retries context', async ({ page }) => {
+    let contextRequests = 0;
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context', async (route) => {
+      contextRequests += 1;
+      if (contextRequests === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Test squad context failure' }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...lineupContext(), ownedPlayers: [], lineup: [] }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/squads');
+
+    await expect(page.getByText('Test squad context failure', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your squad is currently empty')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByText('Your squad is currently empty')).toBeVisible();
+    expect(contextRequests).toBeGreaterThanOrEqual(2);
+  });
+
+  test('retries planner context failures without presenting a zero-player squad', async ({ page }) => {
+    let contextRequests = 0;
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context', async (route) => {
+      contextRequests += 1;
+      if (contextRequests <= 2) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Test planner context failure' }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...lineupContext(), ownedPlayers: [], lineup: [] }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/gameweeks/planner');
+
+    await expect(page.getByText('Test planner context failure', { exact: true })).toBeVisible();
+    await expect(page.getByText('0 players')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByText('0 players')).toBeVisible();
+    expect(contextRequests).toBeGreaterThanOrEqual(3);
+  });
+
+  test('blocks transfer actions on context failure and retries only transfer context', async ({ page }) => {
+    let contextRequests = 0;
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      contextRequests += 1;
+      if (contextRequests <= 2) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Test transfer context failure' }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: [],
+          ownedPlayers: [],
+          ownedPlayerCosts: [],
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], total: 0 }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/transfers');
+
+    await expect(page.getByText('Test transfer context failure', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play Wildcard' })).toHaveCount(0);
+    await expect(page.getByText('Build Your Squad')).toHaveCount(0);
+    await expect(page.getByText('No players found matching your criteria.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByRole('button', { name: 'Play Wildcard' })).toBeVisible();
+    expect(contextRequests).toBeGreaterThanOrEqual(3);
+  });
+
+  test('shows market request failures separately from empty search results and retries the market', async ({ page }) => {
+    let marketRequests = 0;
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: [],
+          ownedPlayers: [],
+          ownedPlayerCosts: [],
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      marketRequests += 1;
+      if (marketRequests === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Test market failure' }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], total: 0 }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/transfers');
+
+    await expect(page.getByText('Test market failure', { exact: true })).toBeVisible();
+    await expect(page.getByText('No players found matching your criteria.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByText('No players found matching your criteria.')).toBeVisible();
+    expect(marketRequests).toBe(2);
+  });
+
   test('swaps occupied lineup slots and preserves captain assignments when saving', async ({ page }) => {
     const savedLineup: { gameweekId?: number; lineup?: unknown[] } = {};
     await installFallbackRoutes(page);

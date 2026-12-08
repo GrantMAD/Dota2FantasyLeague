@@ -114,6 +114,7 @@ export default function SquadPlannerPage() {
   const [matchesByTeam, setMatchesByTeam] = useState<Map<number, PlannerMatch[]>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [plannerRetryCount, setPlannerRetryCount] = useState(0);
   const [fixtureLoading, setFixtureLoading] = useState(false);
   const [fixtureError, setFixtureError] = useState<string | null>(null);
   const [fixtureDifficultyByTeam, setFixtureDifficultyByTeam] = useState<Map<number, FixtureDifficultyResult>>(new Map());
@@ -260,7 +261,7 @@ export default function SquadPlannerPage() {
       cancelled = true;
       fixtureRequestId.current += 1;
     };
-  }, [loadFixtures]);
+  }, [loadFixtures, plannerRetryCount]);
 
   const lineupByPlayer = useMemo(
     () => new Map((context?.lineup ?? []).map((entry) => [entry.player_id, entry])),
@@ -280,7 +281,15 @@ export default function SquadPlannerPage() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12">
         <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-950/30 p-5 text-rose-200">
-          {error}
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={() => setPlannerRetryCount((count) => count + 1)}
+            disabled={loading}
+            className="mt-3 rounded-lg border border-rose-300/40 px-3 py-1.5 font-semibold hover:bg-rose-500/10 disabled:cursor-wait disabled:opacity-60"
+          >
+            {loading ? 'Retrying…' : 'Retry'}
+          </button>
         </div>
         <Link href="/gameweeks" className="mt-5 inline-flex items-center gap-2 text-sm text-cyan-300">
           <ArrowLeft className="h-4 w-4" /> Back to gameweeks

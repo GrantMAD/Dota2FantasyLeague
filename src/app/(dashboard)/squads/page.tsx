@@ -84,6 +84,8 @@ export default function SquadsPage() {
   const [playerLoading, setPlayerLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [squadLoadError, setSquadLoadError] = useState<string | null>(null);
+  const [squadRetryCount, setSquadRetryCount] = useState(0);
   const [activeTab, setActiveTab] = useState<SquadTab>('squad');
   const [viewMode, setViewMode] = useState<ViewMode>('pitch');
 
@@ -122,6 +124,8 @@ export default function SquadsPage() {
 
   useEffect(() => {
     async function fetchSquad() {
+      setLoading(true);
+      setSquadLoadError(null);
       try {
         const response = await fetchWithAuth('/api/fantasy/context');
         const data = await response.json();
@@ -138,13 +142,13 @@ export default function SquadsPage() {
             }
           : null);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load fantasy squad');
+        setSquadLoadError(err instanceof Error ? err.message : 'Failed to load fantasy squad');
       } finally {
         setLoading(false);
       }
     }
     fetchSquad();
-  }, []);
+  }, [squadRetryCount]);
 
   const openPlayerDetails = async (playerId: number) => {
     setPlayerLoading(true);
@@ -795,7 +799,22 @@ export default function SquadsPage() {
             </div>
           )}
 
-          {!loading && ownedRoster.length === 0 ? (
+          {squadLoadError ? (
+            <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-800 dark:text-rose-200">
+              <p>{squadLoadError}</p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Your squad status is unavailable until it can be loaded.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSquadRetryCount((count) => count + 1)}
+                disabled={loading}
+                className="mt-3 rounded-lg border border-rose-500/40 px-3 py-1.5 font-semibold hover:bg-rose-500/10 disabled:cursor-wait disabled:opacity-60"
+              >
+                {loading ? 'Retrying…' : 'Retry'}
+              </button>
+            </div>
+          ) : !loading && ownedRoster.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-5 py-16 text-center">
               <Users className="mx-auto h-12 w-12 text-[var(--text-muted)] mb-3" />
               <h3 className="text-lg font-bold text-[var(--text-primary)]">Your squad is currently empty</h3>
