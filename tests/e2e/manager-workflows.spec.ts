@@ -117,8 +117,24 @@ function lineupContext(isLocked = false, targetGameweekId = 12, withinTwoHours =
   };
 }
 
+function completeLineup() {
+  const slots = ['carry', 'mid', 'offlane', 'support', 'hard_support'];
+  return players.slice(0, 5).map((player, index) => ({
+    slot: slots[index],
+    player_id: player.id,
+    is_starter: true,
+    is_captain: player.id === 4,
+    is_vice_captain: player.id === 5,
+    professional_players: {
+      ...player,
+      last_gw_points: player.gameweek_points,
+      form_trend: 'flat',
+    },
+  }));
+}
+
 test.describe('manager fantasy workflows', () => {
-  test('rejects duplicate lineup assignments and saves a valid starting five', async ({ page }) => {
+  test('swaps occupied lineup slots and preserves captain assignments when saving', async ({ page }) => {
     const savedLineup: { gameweekId?: number; lineup?: unknown[] } = {};
     await installFallbackRoutes(page);
     await page.route('**/api/fantasy/context*', async (route) => {
@@ -145,15 +161,27 @@ test.describe('manager fantasy workflows', () => {
     await expect(page.getByText('Planning ahead · this lineup is saved separately for Gameweek 13.')).toBeVisible();
     await page.locator('#lineup-carry').selectOption('1');
     await page.locator('#lineup-support').selectOption('4');
-    await page.locator('#lineup-hard_support').selectOption('4');
-    await expect(page.getByText('Cannot Assign Player')).toBeVisible();
     await page.locator('#lineup-hard_support').selectOption('5');
     await page.locator('#lineup-mid').selectOption('2');
     await page.locator('#lineup-offlane').selectOption('3');
-    await page.getByLabel('Captain · 2x points').selectOption('1');
-    await page.getByLabel('Vice-Captain · backup').selectOption('2');
+    await page.getByLabel('Captain · 2x points').selectOption('4');
+    await page.getByLabel('Vice-Captain · backup').selectOption('5');
+    await page.locator('#lineup-hard_support').selectOption('4');
+    await expect(page.locator('#lineup-support')).toHaveValue('5');
+    await expect(page.locator('#lineup-hard_support')).toHaveValue('4');
+    await expect(page.getByLabel('Captain · 2x points')).toHaveValue('4');
+    await expect(page.getByLabel('Vice-Captain · backup')).toHaveValue('5');
+    await expect(page.locator('#lineup-support option[value="4"]')).toContainText('Currently in hard support');
     await expect(page.getByLabel('Captain', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Vice-captain', { exact: true })).toBeVisible();
+
+    await page.locator('#lineup-bench_1').selectOption('4');
+    await expect(page.getByText('Leadership Assignment Needs Review')).toBeVisible();
+    await expect(page.getByLabel('Captain · 2x points')).toHaveValue('');
+    await page.locator('#lineup-hard_support').selectOption('4');
+    await page.getByLabel('Captain · 2x points').selectOption('4');
+
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
     await page.getByRole('button', { name: 'Save Lineup' }).click();
 
     const deadlineDialog = page.getByRole('dialog', { name: 'Deadline approaching' });
@@ -168,14 +196,85 @@ test.describe('manager fantasy workflows', () => {
     await deadlineDialog.getByRole('button', { name: 'Save Lineup' }).click();
 
     await expect(page.getByText('Lineup Saved')).toBeVisible();
+    await expect(page.getByText('Unsaved changes')).toHaveCount(0);
     expect(savedLineup.gameweekId).toBe(13);
     expect(savedLineup.lineup).toEqual(expect.arrayContaining([
-      expect.objectContaining({ playerId: 1, slot: 'carry', isCaptain: true, isViceCaptain: false }),
-      expect.objectContaining({ playerId: 2, slot: 'mid', isCaptain: false, isViceCaptain: true }),
+      expect.objectContaining({ playerId: 4, slot: 'hard_support', isCaptain: true, isViceCaptain: false }),
+      expect.objectContaining({ playerId: 5, slot: 'support', isCaptain: false, isViceCaptain: true }),
+      expect.objectContaining({ playerId: 1, slot: 'carry', isCaptain: false, isViceCaptain: false }),
       expect.objectContaining({ playerId: 3, slot: 'offlane' }),
-      expect.objectContaining({ playerId: 4, slot: 'support' }),
-      expect.objectContaining({ playerId: 5, slot: 'hard_support' }),
+      expect.objectContaining({ playerId: 2, slot: 'mid' }),
     ]));
+  });
+
+  test('confirms before discarding unsaved lineup changes when switching gameweeks', async ({ page }) => {
+    const requestedGameweeks: number[] = [];
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context*', async (route) => {
+      const requestedGameweekId = Number(new URL(route.request().url()).searchParams.get('gameweekId') || 12);
+      requestedGameweeks.push(requestedGameweekId);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...lineupContext(false, requestedGameweekId, true),
+          lineup: requestedGameweekId === 12 ? completeLineup() : [],
+        }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/lineups');
+    await expect(page.getByLabel('Captain · 2x points')).toHaveValue('4');
+    await page.getByLabel('Captain · 2x points').selectOption('1');
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+
+    const gameweekSelector = page.locator('#lineup-gameweek');
+    await gameweekSelector.selectOption('13');
+    const confirmation = page.getByRole('alertdialog', { name: 'Unsaved lineup changes' });
+    await expect(confirmation).toBeVisible();
+    expect(requestedGameweeks).toEqual([12]);
+
+    await confirmation.getByRole('button', { name: 'Keep Editing' }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(gameweekSelector).toHaveValue('12');
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+
+    await gameweekSelector.selectOption('13');
+    await page.getByRole('alertdialog', { name: 'Unsaved lineup changes' })
+      .getByRole('button', { name: 'Discard and Switch' }).click();
+    await expect(gameweekSelector).toHaveValue('13');
+    await expect(page.getByText('Unsaved changes')).toHaveCount(0);
+    expect(requestedGameweeks).toEqual([12, 13]);
+  });
+
+  test('makes lineup chip confirmation keyboard accessible', async ({ page }) => {
+    let activationRequestCount = 0;
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(lineupContext()),
+      });
+    });
+    await page.route('**/api/fantasy/triple-captain', async (route) => {
+      activationRequestCount += 1;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+    });
+    await signIn(page);
+    await page.goto('/lineups');
+
+    const playChipButton = page.getByRole('button', { name: 'Play Chip' }).first();
+    await playChipButton.click();
+    const dialog = page.getByRole('dialog', { name: 'Activate Triple Captain' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Escape');
+
+    await expect(dialog).toHaveCount(0);
+    await expect(playChipButton).toBeFocused();
+    expect(activationRequestCount).toBe(0);
   });
 
   test('shows an error and keeps the lineup editable when the save request fails', async ({ page }) => {

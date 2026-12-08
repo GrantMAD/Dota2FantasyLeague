@@ -125,6 +125,17 @@ function formatPoints(value: number): string {
   return Number(value.toFixed(2)).toString();
 }
 
+function getLineupSignature(entries: LineupEntry[]): string {
+  return JSON.stringify(entries
+    .map(({ slot, player_id, is_captain, is_vice_captain }) => ({
+      slot,
+      player_id,
+      is_captain,
+      is_vice_captain,
+    }))
+    .sort((left, right) => left.slot.localeCompare(right.slot)));
+}
+
 export default function LineupsPage() {
   const toast = useToast();
   const toastError = toast.error;
@@ -133,6 +144,15 @@ export default function LineupsPage() {
   const [loading, setLoading] = useState(true);
   const [activeModal, setActiveModal] = useState<ChipType>(null);
   const [activating, setActivating] = useState(false);
+  const chipCancelRef = useRef<HTMLButtonElement>(null);
+  const closeChipModal = () => {
+    if (!activating) setActiveModal(null);
+  };
+  const chipDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: activeModal !== null,
+    onClose: closeChipModal,
+    initialFocusRef: chipCancelRef,
+  });
 
   const [fantasySeasonId, setFantasySeasonId] = useState<number | null>(null);
   const [gameweekId, setGameweekId] = useState<number | null>(null);
@@ -141,6 +161,8 @@ export default function LineupsPage() {
   const [lineupLocked, setLineupLocked] = useState(false);
   const [hasUpcomingGw, setHasUpcomingGw] = useState(false);
   const [lineup, setLineup] = useState<LineupEntry[]>([]);
+  const [savedLineup, setSavedLineup] = useState<LineupEntry[]>([]);
+  const [pendingGameweekId, setPendingGameweekId] = useState<number | null>(null);
   const [ownedPlayers, setOwnedPlayers] = useState<LineupPlayer[]>([]);
   const [fixturesByTeam, setFixturesByTeam] = useState<Map<number, LineupFixture[]>>(new Map());
   const [fixtureDifficultyByTeam, setFixtureDifficultyByTeam] = useState<Map<number, FixtureDifficultyResult>>(new Map());
@@ -157,6 +179,13 @@ export default function LineupsPage() {
     onClose: () => setConfirmDeadlineSave(false),
     initialFocusRef: deadlineSaveCancelRef,
   });
+  const gameweekChangeCancelRef = useRef<HTMLButtonElement>(null);
+  const gameweekChangeDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: pendingGameweekId !== null,
+    onClose: () => setPendingGameweekId(null),
+    initialFocusRef: gameweekChangeCancelRef,
+  });
+  const lineupIsDirty = getLineupSignature(lineup) !== getLineupSignature(savedLineup);
 
   const loadFantasyContext = useCallback(async (requestedGameweekId?: number) => {
     try {
@@ -178,7 +207,9 @@ export default function LineupsPage() {
       setHasUpcomingGw(Boolean(data.gameweek?.hasUpcoming));
       setDefaultGameweekId(data.defaultGameweekId ?? null);
       setAvailableGameweeks(data.availableGameweeks ?? []);
-      setLineup(data.lineup || []);
+      const loadedLineup: LineupEntry[] = data.lineup || [];
+      setLineup(loadedLineup);
+      setSavedLineup(loadedLineup);
       setOwnedPlayers(data.ownedPlayers || []);
       setTcStatus(data.chips ? {
         tripleCaptainUsed: data.chips.tripleCaptainUsed,
@@ -309,39 +340,105 @@ export default function LineupsPage() {
     };
   }, [gameweekId, ownedPlayers, fixtureReloadCount]);
 
+  const loadGameweek = (selectedGameweekId: number) => {
+    setLoading(true);
+    setFixturesByTeam(new Map());
+    setFixtureDifficultyByTeam(new Map());
+    setFixtureLoading(true);
+    void loadFantasyContext(selectedGameweekId);
+  };
+
   const handleGameweekChange = (value: string) => {
     const selectedGameweekId = Number(value);
-    if (Number.isInteger(selectedGameweekId) && selectedGameweekId > 0 && selectedGameweekId !== gameweekId) {
-      setLoading(true);
-      setFixturesByTeam(new Map());
-      setFixtureDifficultyByTeam(new Map());
-      setFixtureLoading(true);
-      void loadFantasyContext(selectedGameweekId);
+    if (!Number.isInteger(selectedGameweekId) || selectedGameweekId <= 0 || selectedGameweekId === gameweekId) return;
+    if (lineupIsDirty) {
+      setPendingGameweekId(selectedGameweekId);
+      return;
+    }
+    loadGameweek(selectedGameweekId);
+  };
+
+  const confirmGameweekChange = () => {
+    if (pendingGameweekId === null) return;
+    const selectedGameweekId = pendingGameweekId;
+    setPendingGameweekId(null);
+    loadGameweek(selectedGameweekId);
+  };
+
+  const clearSlot = (slot: string) => {
+    if (lineupLocked) return;
+    const removed = lineup.find((entry) => entry.slot === slot);
+    setLineup((current) => current.filter((entry) => entry.slot !== slot));
+    if (removed?.is_captain || removed?.is_vice_captain) {
+      toast.info('Leadership Assignment Removed', 'Clearing this slot removed a captain or vice-captain. Choose new assignments before saving.');
     }
   };
 
   const updateSlot = (slot: string, playerId: number) => {
     if (lineupLocked) return;
-    const existingSlot = lineup.find((entry) => entry.player_id === playerId && entry.slot !== slot)?.slot;
-    if (existingSlot) {
-      toast.error('Cannot Assign Player', `${ownedPlayers.find((player) => player.id === playerId)?.in_game_name || 'This player'} is already assigned to ${existingSlot.replace('_', ' ')}.`);
+    const player = ownedPlayers.find((entry) => entry.id === playerId);
+    if (!player) {
+      toast.error('Cannot Assign Player', 'This player is no longer in your squad.');
       return;
     }
 
-    const player = ownedPlayers.find((entry) => entry.id === playerId);
-    setLineup((current) => [
-      ...current.filter((entry) => entry.slot !== slot),
-      { slot, player_id: playerId, is_starter: !slot.startsWith('bench'), is_captain: false, is_vice_captain: false, professional_players: player },
-    ]);
-    const playerName = player?.in_game_name || player?.name || 'Player';
-    const slotLabel = slot.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    toast.info('Slot Updated', `${playerName} assigned to ${slotLabel}.`);
+    const targetEntry = lineup.find((entry) => entry.slot === slot);
+    const sourceEntry = lineup.find((entry) => entry.player_id === playerId);
+    if (sourceEntry?.slot === slot) return;
+
+    const leadershipMovedToBench = sourceEntry
+      ? (slot.startsWith('bench') && (sourceEntry.is_captain || sourceEntry.is_vice_captain))
+        || (sourceEntry.slot.startsWith('bench')
+          && targetEntry
+          && (targetEntry.is_captain || targetEntry.is_vice_captain))
+      : Boolean(targetEntry?.is_captain || targetEntry?.is_vice_captain);
+
+    setLineup((current) => {
+      const currentTarget = current.find((entry) => entry.slot === slot);
+      const currentSource = current.find((entry) => entry.player_id === playerId);
+      if (currentSource?.slot === slot) return current;
+
+      if (!currentSource) {
+        return [
+          ...current.filter((entry) => entry.slot !== slot),
+          {
+            slot,
+            player_id: playerId,
+            is_starter: !slot.startsWith('bench'),
+            is_captain: false,
+            is_vice_captain: false,
+            professional_players: player,
+          },
+        ];
+      }
+
+      const remaining = current.filter((entry) => (
+        entry.slot !== slot && entry.slot !== currentSource.slot
+      ));
+      const movedSource: LineupEntry = {
+        ...currentSource,
+        slot,
+        is_starter: !slot.startsWith('bench'),
+        ...(slot.startsWith('bench') ? { is_captain: false, is_vice_captain: false } : {}),
+      };
+      const movedTarget = currentTarget
+        ? {
+          ...currentTarget,
+          slot: currentSource.slot,
+          is_starter: !currentSource.slot.startsWith('bench'),
+          ...(currentSource.slot.startsWith('bench') ? { is_captain: false, is_vice_captain: false } : {}),
+        }
+        : null;
+      return [...remaining, movedSource, ...(movedTarget ? [movedTarget] : [])];
+    });
+
+    if (leadershipMovedToBench) {
+      toast.info('Leadership Assignment Needs Review', 'A captain or vice-captain assignment was cleared. Review the leadership selections before saving.');
+    }
   };
 
   const setCaptain = (playerId: number, vice = false) => {
     if (lineupLocked) return;
-    const playerObj = ownedPlayers.find((p) => p.id === playerId);
-    const playerName = playerObj?.in_game_name || playerObj?.name || 'Player';
     setLineup((current) => {
       const selected = current.find((entry) => entry.player_id === playerId);
       if (!selected) return current;
@@ -373,10 +470,6 @@ export default function LineupsPage() {
         };
       });
     });
-    toast.success(
-      vice ? 'Vice-Captain Selected' : 'Captain Selected',
-      `${playerName} is now your ${vice ? 'Vice-Captain' : 'Captain (2x points)'}.`
-    );
   };
 
   const saveLineup = async (confirmedNearDeadline = false) => {
@@ -438,6 +531,7 @@ export default function LineupsPage() {
 
     setConfirmDeadlineSave(false);
     setSaving(true);
+    const lineupBeingSaved = lineup;
     try {
       const response = await fetchWithAuth('/api/fantasy/lineup', {
         method: 'PUT',
@@ -449,6 +543,7 @@ export default function LineupsPage() {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('fantasy:stats-updated'));
       }
+      setSavedLineup(lineupBeingSaved);
       toast.success('Lineup Saved', 'Your starting 5 has been updated.');
     } catch (err) {
       toast.error('Lineup Not Saved', err instanceof Error ? err.message : 'Failed to save lineup');
@@ -540,6 +635,7 @@ export default function LineupsPage() {
     lineup.some((entry) => entry.player_id === player.id && entry.is_vice_captain)
   );
   const selectedGameweek = availableGameweeks.find((gameweek) => gameweek.id === gameweekId);
+  const pendingGameweek = availableGameweeks.find((gameweek) => gameweek.id === pendingGameweekId);
   const deadlineCountdown = selectedGameweek?.deadline
     ? formatTimeUntilDeadline(selectedGameweek.deadline)
     : null;
@@ -641,6 +737,11 @@ export default function LineupsPage() {
 
           {/* Action CTA Button */}
           <div className="flex flex-col gap-2 md:items-end">
+            {lineupIsDirty && !lineupLocked && (
+              <p role="status" className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                Unsaved changes
+              </p>
+            )}
             <button
               type="button"
               data-guide="lineup-save-btn"
@@ -1017,7 +1118,7 @@ export default function LineupsPage() {
                             disabled={lineupLocked}
                             onChange={(event) => {
                               if (!event.target.value) {
-                                setLineup((current) => current.filter((entry) => entry.slot !== slot));
+                                clearSlot(slot);
                               } else {
                                 updateSlot(slot, Number(event.target.value));
                               }
@@ -1034,7 +1135,13 @@ export default function LineupsPage() {
                               const trendSymbol = player.form_trend === 'up' ? '▲' : player.form_trend === 'down' ? '▼' : '▬';
                               const priceStr = player.current_price != null ? formatPlayerPrice(player.current_price) : '';
                               const gwPtsStr = player.last_gw_points != null ? `${formatPoints(player.last_gw_points)} pts` : '';
-                              const extras = [player.primary_role, priceStr, gwPtsStr ? `Latest GW: ${gwPtsStr} ${trendSymbol}` : ''].filter(Boolean).join(' · ');
+                              const currentSlot = lineup.find((entry) => entry.player_id === player.id)?.slot;
+                              const extras = [
+                                player.primary_role,
+                                priceStr,
+                                gwPtsStr ? `Latest GW: ${gwPtsStr} ${trendSymbol}` : '',
+                                currentSlot ? `Currently in ${formatLineupSlotName(currentSlot)}` : '',
+                              ].filter(Boolean).join(' · ');
                               return (
                                 <option key={player.id} value={player.id}>
                                   {player.in_game_name || player.name} {extras ? `(${extras})` : ''}
@@ -1152,7 +1259,7 @@ export default function LineupsPage() {
                             disabled={lineupLocked}
                             onChange={(event) => {
                               if (!event.target.value) {
-                                setLineup((current) => current.filter((entry) => entry.slot !== slot));
+                                clearSlot(slot);
                               } else {
                                 updateSlot(slot, Number(event.target.value));
                               }
@@ -1164,7 +1271,13 @@ export default function LineupsPage() {
                               const trendSymbol = player.form_trend === 'up' ? '▲' : player.form_trend === 'down' ? '▼' : '▬';
                               const priceStr = player.current_price != null ? formatPlayerPrice(player.current_price) : '';
                               const gwPtsStr = player.last_gw_points != null ? `${formatPoints(player.last_gw_points)} pts` : '';
-                              const extras = [player.primary_role, priceStr, gwPtsStr ? `GW: ${gwPtsStr} ${trendSymbol}` : ''].filter(Boolean).join(' · ');
+                              const currentSlot = lineup.find((entry) => entry.player_id === player.id)?.slot;
+                              const extras = [
+                                player.primary_role,
+                                priceStr,
+                                gwPtsStr ? `GW: ${gwPtsStr} ${trendSymbol}` : '',
+                                currentSlot ? `Currently in ${formatLineupSlotName(currentSlot)}` : '',
+                              ].filter(Boolean).join(' · ');
                               return (
                                 <option key={player.id} value={player.id}>
                                   {player.in_game_name || player.name} {extras ? `(${extras})` : ''}
@@ -1221,6 +1334,53 @@ export default function LineupsPage() {
             )}
           </div>
       </div>
+
+      {pendingGameweekId !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm">
+          <div
+            ref={gameweekChangeDialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="gameweek-change-title"
+            aria-describedby="gameweek-change-description"
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl border shadow-2xl"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+          >
+            <div className="flex items-start gap-3 border-b border-[var(--border)] px-5 py-4">
+              <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
+              <div>
+                <h2 id="gameweek-change-title" className="text-lg font-bold text-[var(--text-primary)]">
+                  Unsaved lineup changes
+                </h2>
+                <p id="gameweek-change-description" className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">
+                  Switching gameweeks will discard your unsaved lineup changes.
+                  {pendingGameweek
+                    ? ` Switch to Gameweek ${pendingGameweek.gameweekNumber}?`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:justify-end">
+              <button
+                ref={gameweekChangeCancelRef}
+                type="button"
+                onClick={() => setPendingGameweekId(null)}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+              >
+                Keep Editing
+              </button>
+              <button
+                type="button"
+                onClick={confirmGameweekChange}
+                className="rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-500"
+              >
+                Discard and Switch
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmDeadlineSave && selectedGameweek && (
         <div
@@ -1280,18 +1440,27 @@ export default function LineupsPage() {
       {/* Chip Activation Modal */}
       {activeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
-          <div style={{ background: "var(--surface)", borderColor: "var(--border)" }} className={`border rounded-2xl shadow-2xl max-w-md w-full overflow-hidden ${
+          <div
+            ref={chipDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chip-activation-title"
+            aria-describedby="chip-activation-description chip-activation-warning"
+            tabIndex={-1}
+            style={{ background: "var(--surface)", borderColor: "var(--border)" }}
+            className={`border rounded-2xl shadow-2xl max-w-md w-full overflow-hidden ${
             activeModal === 'triple-captain'
               ? 'border-purple-500/30'
               : 'border-emerald-500/30'
-          }`}>
+          }`}
+          >
             {/* Modal header */}
             <div className={`px-6 py-4 border-b ${
               activeModal === 'triple-captain'
                 ? 'bg-purple-900/40 border-purple-500/20'
                 : 'bg-emerald-900/40 border-emerald-500/20'
             }`}>
-              <h2 className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <h2 id="chip-activation-title" className="text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${activeModal === 'triple-captain' ? 'bg-purple-500/15 text-purple-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
                   {activeModal === 'triple-captain' ? <Sparkles className="h-4 w-4" aria-hidden="true" /> : <Zap className="h-4 w-4" aria-hidden="true" />}
                 </span>
@@ -1302,16 +1471,16 @@ export default function LineupsPage() {
             {/* Modal body */}
             <div className="p-6 space-y-4">
               {activeModal === 'triple-captain' ? (
-                <p className="text-[var(--text-secondary)] text-sm leading-relaxed">
+                <p id="chip-activation-description" className="text-[var(--text-secondary)] text-sm leading-relaxed">
                   Your captain will earn <strong className="text-purple-400">3x points</strong> instead of the usual 2x for the upcoming gameweek.
                 </p>
               ) : (
-                <p className="text-[var(--text-secondary)] text-sm leading-relaxed">
+                <p id="chip-activation-description" className="text-[var(--text-secondary)] text-sm leading-relaxed">
                   All three of your bench players will <strong className="text-emerald-400">score their full points</strong> for the upcoming gameweek, in addition to your starting five.
                 </p>
               )}
 
-              <div className="bg-amber-500/10 border border-amber-500/30 rounded p-3 text-xs text-amber-800 dark:text-amber-200">
+              <div id="chip-activation-warning" className="bg-amber-500/10 border border-amber-500/30 rounded p-3 text-xs text-amber-800 dark:text-amber-200">
                 <strong>Warning:</strong> You can only use this chip once per season. This action cannot be undone once the gameweek deadline passes.
               </div>
             </div>
@@ -1319,13 +1488,16 @@ export default function LineupsPage() {
             {/* Modal footer */}
             <div className="px-6 py-4 flex justify-end gap-3 border-t" style={{ background: "var(--surface-raised)", borderColor: "var(--border)" }}>
               <button
-                onClick={() => setActiveModal(null)}
+                ref={chipCancelRef}
+                type="button"
+                onClick={closeChipModal}
                 disabled={activating}
                 className="px-4 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleActivate}
                 disabled={activating}
                 className={`text-white text-sm font-semibold px-6 py-2 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-2 ${
