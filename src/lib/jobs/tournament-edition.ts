@@ -19,12 +19,20 @@ export function isSeparateTournamentEdition(
   return startMs - endMs > gapDays * MS_PER_DAY;
 }
 
+export function buildTournamentSlug(
+  source: 'stratz' | 'opendota',
+  providerId: string,
+  name: string,
+  startDate: string | Date,
+): string {
+  const normalizedName = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+  const editionDate = new Date(startDate).toISOString().slice(0, 10);
+  return `${source}-${providerId}-${normalizedName}-${editionDate}`;
+}
+
 const TIER_1_STRATZ_TIERS = new Set([
   'MAJOR',
   'INTERNATIONAL',
-  'MINOR',
-  'DPC_LEAGUE',
-  'DPC_LEAGUE_FINALS',
 ]);
 
 /**

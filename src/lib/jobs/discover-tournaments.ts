@@ -9,7 +9,7 @@
 
 import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import type { DataProvider, TournamentData } from '../data-providers/provider-interface';
-import { isSeparateTournamentEdition, isTier1Tournament } from './tournament-edition';
+import { buildTournamentSlug, isSeparateTournamentEdition, isTier1Tournament } from './tournament-edition';
 import type { Tournament } from '@/types/database';
 import { isDisqualifiedTournament } from './match-tournament-eligibility';
 
@@ -80,7 +80,18 @@ export async function discoverTournaments(): Promise<DiscoveryResult> {
         try {
           // Look up by the provider's own ID (stored as data_provider_id)
           const providerId = String(tournament.id);
-          const existingLookup = findExistingTournament(existingTournaments, source, providerId, tournament);
+          const startDate = validDate(tournament.startDate, 'start date', tournament);
+          const endDate = tournament.endDate
+            ? validDate(tournament.endDate, 'end date', tournament)
+            : new Date(startDate.getTime() + 14 * 24 * 60 * 60 * 1000);
+          const existingLookup = findExistingTournament(
+            existingTournaments,
+            source,
+            providerId,
+            tournament,
+            startDate,
+            endDate,
+          );
           if (existingLookup.ambiguous) {
             throw new Error(
               `Multiple existing tournaments match provider ID or name/year for ${tournament.name}; skipped to avoid updating or duplicating the wrong tournament`
@@ -95,10 +106,6 @@ export async function discoverTournaments(): Promise<DiscoveryResult> {
             continue;
           }
 
-          const startDate = validDate(tournament.startDate, 'start date', tournament);
-          const endDate = tournament.endDate
-            ? validDate(tournament.endDate, 'end date', tournament)
-            : new Date(startDate.getTime() + 14 * 24 * 60 * 60 * 1000);
           const startDateString = startDate.toISOString().slice(0, 10);
           const endDateString = endDate.toISOString().slice(0, 10);
           const previousIdentity = existing
@@ -188,10 +195,9 @@ export async function discoverTournaments(): Promise<DiscoveryResult> {
             }
 
             const seasonId = season?.id || 1;
-            const slug = `${source}-${tournament.id}-${tournament.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`;
+            const slug = buildTournamentSlug(source, providerId, tournament.name, startDate);
 
-            // Use upsert on (season_id, slug) so reruns never crash on duplicates.
-            // If the row already exists (same season + slug) it updates name/tier/sync time.
+            // Include the edition date so reused provider IDs and names don't overwrite earlier editions.
             const { data: insertedTournament, error } = await supabase
               .from('tournaments')
               .upsert(
@@ -279,9 +285,13 @@ interface ExistingTournamentIndex {
 function selectMatchingEdition(
   candidates: Tournament[],
   incomingStartDate: Date,
+  incomingEndDate: Date,
 ): { tournament: Tournament | null; ambiguous: boolean } {
   const currentEditionMatches = candidates.filter(
-    (candidate) => !isSeparateTournamentEdition(candidate.end_date, incomingStartDate),
+    (candidate) => (
+      !isSeparateTournamentEdition(candidate.end_date, incomingStartDate)
+      && !isSeparateTournamentEdition(incomingEndDate, candidate.start_date)
+    ),
   );
   if (currentEditionMatches.length > 1) return { tournament: null, ambiguous: true };
   if (currentEditionMatches.length === 1) return { tournament: currentEditionMatches[0], ambiguous: false };
@@ -292,12 +302,14 @@ function findExistingTournament(
   existingTournaments: ExistingTournamentIndex,
   source: TournamentProvider,
   providerId: string,
-  tournament: TournamentData
+  tournament: TournamentData,
+  incomingStartDate: Date,
+  incomingEndDate: Date,
 ): { tournament: Tournament | null; ambiguous: boolean } {
   // 1. Exact match by provider and provider ID
   const providerMatches = existingTournaments.byProviderId.get(`${source}:${providerId}`) ?? [];
   if (providerMatches.length > 0) {
-    const match = selectMatchingEdition(providerMatches, tournament.startDate);
+    const match = selectMatchingEdition(providerMatches, incomingStartDate, incomingEndDate);
     if (match.ambiguous || match.tournament) return match;
     // All existing rows for this providerId belong to older editions (> 21 days earlier) — create a new row
     return { tournament: null, ambiguous: false };
@@ -307,7 +319,7 @@ function findExistingTournament(
   if (/^\d+$/.test(providerId)) {
     const rawMatches = existingTournaments.byRawLeagueId.get(providerId) ?? [];
     if (rawMatches.length > 0) {
-      const match = selectMatchingEdition(rawMatches, tournament.startDate);
+      const match = selectMatchingEdition(rawMatches, incomingStartDate, incomingEndDate);
       if (match.ambiguous || match.tournament) return match;
       return { tournament: null, ambiguous: false };
     }
@@ -316,7 +328,7 @@ function findExistingTournament(
   // 3. Exact identity match (normalized name + start year)
   const identityMatches = existingTournaments.byIdentity.get(tournamentIdentity(tournament.name, tournament.startDate)) ?? [];
   if (identityMatches.length > 0) {
-    const match = selectMatchingEdition(identityMatches, tournament.startDate);
+    const match = selectMatchingEdition(identityMatches, incomingStartDate, incomingEndDate);
     if (match.ambiguous || match.tournament) return match;
     return { tournament: null, ambiguous: false };
   }
@@ -326,7 +338,7 @@ function findExistingTournament(
   if (normalizedName) {
     const nameMatches = existingTournaments.byNormalizedName.get(normalizedName) ?? [];
     if (nameMatches.length > 0) {
-      return selectMatchingEdition(nameMatches, tournament.startDate);
+      return selectMatchingEdition(nameMatches, incomingStartDate, incomingEndDate);
     }
   }
 
