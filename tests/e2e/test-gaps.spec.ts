@@ -132,8 +132,6 @@ test.describe('uncovered shared UI', () => {
   test('landing hero actions fill the mobile content width and return to inline sizing', async ({ page }) => {
     await page.goto('/');
 
-    const signup = page.locator('#hero-signup-cta');
-    const login = page.locator('#hero-login-cta');
     const actions = page.locator('#hero-signup-cta').locator('xpath=..');
     for (const width of [320, 375]) {
       await page.setViewportSize({ width, height: 800 });
@@ -151,12 +149,21 @@ test.describe('uncovered shared UI', () => {
     }
 
     await page.setViewportSize({ width: 768, height: 900 });
-    const signupBox = await signup.boundingBox();
-    const loginBox = await login.boundingBox();
-    expect(signupBox).not.toBeNull();
-    expect(loginBox).not.toBeNull();
-    expect(signupBox!.y).toBe(loginBox!.y);
-    expect(signupBox!.width).not.toBe(loginBox!.width);
+    await actions.evaluate((element) => Promise.all(
+      element.getAnimations().map((animation) => animation.finished),
+    ));
+    const { signupY, signupWidth, loginY, loginWidth } = await actions.evaluate((element) => {
+      const signupBounds = element.querySelector('#hero-signup-cta')!.getBoundingClientRect();
+      const loginBounds = element.querySelector('#hero-login-cta')!.getBoundingClientRect();
+      return {
+        signupY: signupBounds.y,
+        signupWidth: signupBounds.width,
+        loginY: loginBounds.y,
+        loginWidth: loginBounds.width,
+      };
+    });
+    expect(signupY).toBe(loginY);
+    expect(signupWidth).not.toBe(loginWidth);
   });
 
   test('help page keeps FAQ answers interactive in the server-rendered page', async ({ page }) => {
