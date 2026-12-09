@@ -146,22 +146,30 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       completedMatchIds.length > 0
         ? supabase
             .from('match_player_stats')
-            .select('match_id')
+            .select('match_id, player_id')
             .in('match_id', completedMatchIds)
-        : Promise.resolve({ data: [] as Array<{ match_id: number }> }),
+            .limit(Math.max(1000, completedMatchIds.length * 12))
+        : Promise.resolve({ data: [] as Array<{ match_id: number; player_id: number }> }),
     ]);
 
     const teams = (teamResult.data ?? []) as TeamRecord[];
-    const matchesWithPlayerStats = new Set(
-      ((statsResult.data ?? []) as Array<{ match_id: number }>).map((row) => row.match_id),
-    );
+    const playerIdsByMatch = new Map<number, number[]>();
+    for (const row of (statsResult.data ?? []) as Array<{ match_id: number; player_id: number }>) {
+      const existing = playerIdsByMatch.get(row.match_id);
+      if (existing) {
+        if (!existing.includes(row.player_id)) existing.push(row.player_id);
+      } else {
+        playerIdsByMatch.set(row.match_id, [row.player_id]);
+      }
+    }
     const teamById = new Map(teams.map((team) => [team.id, team] as const));
 
-    // 5. Enrich matches with team objects, best_of, duration_seconds, and has_player_stats
+    // 5. Enrich matches with team objects, best_of, duration_seconds, and player_ids
     const enrichedMatches = matches.map((match) => {
       const sInfo = seriesMap.get(match.series_id);
       const teamA = match.team_a_id === null ? undefined : teamById.get(match.team_a_id);
       const teamB = match.team_b_id === null ? undefined : teamById.get(match.team_b_id);
+      const playerIds = playerIdsByMatch.get(match.id) ?? [];
 
       return {
         ...match,
@@ -170,7 +178,8 @@ async function getHandler(request: NextRequest, context: RouteContext) {
         series_number: sInfo?.series_number || 1,
         scheduled_at: match.scheduled_time,
         duration_seconds: match.duration_minutes ? match.duration_minutes * 60 : null,
-        has_player_stats: matchesWithPlayerStats.has(match.id),
+        player_ids: playerIds,
+        has_player_stats: playerIds.length > 0,
         radiant_team_id: match.team_a_id,
         dire_team_id: match.team_b_id,
         radiant_team: teamA ? { ...teamA, tag: teamA.name.slice(0, 4).toUpperCase() } : null,

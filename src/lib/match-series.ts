@@ -38,6 +38,7 @@ export function getEffectiveBestOf(
 export function getCompletedGamesAwaitingPlayerStats<
   T extends {
     status: string;
+    has_player_stats?: boolean;
     player_ids?: number[];
     playerStats?: unknown[];
     match_number?: number | null;
@@ -45,6 +46,7 @@ export function getCompletedGamesAwaitingPlayerStats<
 >(games: T[]): T[] {
   return games.filter((game) => (
     game.status === 'completed'
+    && game.has_player_stats !== true
     && (game.player_ids?.length ?? 0) === 0
     && (game.playerStats?.length ?? 0) === 0
   ));
