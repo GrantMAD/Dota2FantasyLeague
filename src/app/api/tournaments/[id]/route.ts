@@ -45,6 +45,8 @@ interface TeamRecord {
   logo_url: string | null;
 }
 
+const PLAYER_STATS_PAGE_SIZE = 1000;
+
 /**
  * GET /api/tournaments/[id]
  * Returns a single tournament with its series, matches, and competing teams.
@@ -143,14 +145,34 @@ async function getHandler(request: NextRequest, context: RouteContext) {
             .select('id, name, slug, region, logo_url')
             .in('id', teamIds)
         : Promise.resolve({ data: [] as TeamRecord[] }),
-      completedMatchIds.length > 0
-        ? supabase
+      (async () => {
+        const allStats: Array<{ match_id: number; player_id: number }> = [];
+        for (let offset = 0; completedMatchIds.length > 0; offset += PLAYER_STATS_PAGE_SIZE) {
+          const { data, error } = await supabase
             .from('match_player_stats')
             .select('match_id, player_id')
             .in('match_id', completedMatchIds)
-            .limit(Math.max(1000, completedMatchIds.length * 12))
-        : Promise.resolve({ data: [] as Array<{ match_id: number; player_id: number }> }),
+            .order('match_id', { ascending: true })
+            .order('player_id', { ascending: true })
+            .range(offset, offset + PLAYER_STATS_PAGE_SIZE - 1);
+          if (error) {
+            return { data: null, error };
+          }
+
+          const page = (data ?? []) as Array<{ match_id: number; player_id: number }>;
+          allStats.push(...page);
+          if (page.length < PLAYER_STATS_PAGE_SIZE) break;
+        }
+        return { data: allStats, error: null };
+      })(),
     ]);
+
+    if (statsResult.error) {
+      return NextResponse.json(
+        { error: 'Failed to fetch tournament player stats.', details: statsResult.error.message },
+        { status: 500 }
+      );
+    }
 
     const teams = (teamResult.data ?? []) as TeamRecord[];
     const playerIdsByMatch = new Map<number, number[]>();
