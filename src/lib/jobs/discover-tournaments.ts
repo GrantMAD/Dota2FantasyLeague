@@ -9,6 +9,7 @@
 
 import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import type { DataProvider, TournamentData } from '../data-providers/provider-interface';
+import { isSeparateTournamentEdition } from './tournament-edition';
 import type { Tournament } from '@/types/database';
 import { isDisqualifiedTournament } from './match-tournament-eligibility';
 
@@ -268,6 +269,18 @@ interface ExistingTournamentIndex {
   byNormalizedName: Map<string, Tournament[]>;
 }
 
+function selectMatchingEdition(
+  candidates: Tournament[],
+  incomingStartDate: Date,
+): { tournament: Tournament | null; ambiguous: boolean } {
+  const currentEditionMatches = candidates.filter(
+    (candidate) => !isSeparateTournamentEdition(candidate.end_date, incomingStartDate),
+  );
+  if (currentEditionMatches.length > 1) return { tournament: null, ambiguous: true };
+  if (currentEditionMatches.length === 1) return { tournament: currentEditionMatches[0], ambiguous: false };
+  return { tournament: null, ambiguous: false };
+}
+
 function findExistingTournament(
   existingTournaments: ExistingTournamentIndex,
   source: TournamentProvider,
@@ -276,27 +289,38 @@ function findExistingTournament(
 ): { tournament: Tournament | null; ambiguous: boolean } {
   // 1. Exact match by provider and provider ID
   const providerMatches = existingTournaments.byProviderId.get(`${source}:${providerId}`) ?? [];
-  if (providerMatches.length > 1) return { tournament: null, ambiguous: true };
-  if (providerMatches.length === 1) return { tournament: providerMatches[0], ambiguous: false };
+  if (providerMatches.length > 0) {
+    const match = selectMatchingEdition(providerMatches, tournament.startDate);
+    if (match.ambiguous || match.tournament) return match;
+    // All existing rows for this providerId belong to older editions (> 21 days earlier) — create a new row
+    return { tournament: null, ambiguous: false };
+  }
 
   // 2. Match by raw numeric Dota 2 league ID (Valve league IDs are identical across STRATZ, OpenDota, Steam)
   if (/^\d+$/.test(providerId)) {
     const rawMatches = existingTournaments.byRawLeagueId.get(providerId) ?? [];
-    if (rawMatches.length > 1) return { tournament: null, ambiguous: true };
-    if (rawMatches.length === 1) return { tournament: rawMatches[0], ambiguous: false };
+    if (rawMatches.length > 0) {
+      const match = selectMatchingEdition(rawMatches, tournament.startDate);
+      if (match.ambiguous || match.tournament) return match;
+      return { tournament: null, ambiguous: false };
+    }
   }
 
   // 3. Exact identity match (normalized name + start year)
   const identityMatches = existingTournaments.byIdentity.get(tournamentIdentity(tournament.name, tournament.startDate)) ?? [];
-  if (identityMatches.length > 1) return { tournament: null, ambiguous: true };
-  if (identityMatches.length === 1) return { tournament: identityMatches[0], ambiguous: false };
+  if (identityMatches.length > 0) {
+    const match = selectMatchingEdition(identityMatches, tournament.startDate);
+    if (match.ambiguous || match.tournament) return match;
+    return { tournament: null, ambiguous: false };
+  }
 
   // 4. Normalized name match (handles start date discrepancies between provider official dates and observed match dates)
   const normalizedName = normalizeTournamentName(tournament.name);
   if (normalizedName) {
     const nameMatches = existingTournaments.byNormalizedName.get(normalizedName) ?? [];
-    if (nameMatches.length > 1) return { tournament: null, ambiguous: true };
-    if (nameMatches.length === 1) return { tournament: nameMatches[0], ambiguous: false };
+    if (nameMatches.length > 0) {
+      return selectMatchingEdition(nameMatches, tournament.startDate);
+    }
   }
 
   return { tournament: null, ambiguous: false };
