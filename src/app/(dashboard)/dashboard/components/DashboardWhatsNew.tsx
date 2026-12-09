@@ -180,7 +180,11 @@ export function getCategoryTheme(category: WhatsNewCategory) {
   }
 }
 
-export function groupFeedItems(rawFeedItems: FeedItemChild[], filter: FeedFilter): FeedItem[] {
+export function groupFeedItems(
+  rawFeedItems: FeedItemChild[],
+  filter: FeedFilter,
+  groupSingleLeagueUpdates = false,
+): FeedItem[] {
   if (filter === 'tournaments') {
     return rawFeedItems.filter((i) => i.type === 'tournament');
   }
@@ -221,9 +225,10 @@ export function groupFeedItems(rawFeedItems: FeedItemChild[], filter: FeedFilter
     items: FeedItemChild[],
     titleGenerator: (count: number, first: FeedItemChild) => { title: string; preview: string; latestDate: string },
     label: string,
+    groupSingleItem = false,
   ) => {
     if (items.length === 0) return;
-    if (items.length === 1) {
+    if (items.length === 1 && !groupSingleItem) {
       result.push(items[0]);
     } else {
       const { title, preview, latestDate } = titleGenerator(items.length, items[0]);
@@ -304,12 +309,13 @@ export function groupFeedItems(rawFeedItems: FeedItemChild[], filter: FeedFilter
       (count, first) => {
         const u = first.data as WhatsNewUpdate;
         return {
-          title: `${count} League Updates`,
+          title: `${count} League Update${count === 1 ? '' : 's'}`,
           preview: `Latest: ${u.title}`,
           latestDate: u.createdAt,
         };
       },
       'League Update',
+      groupSingleLeagueUpdates,
     );
 
     addCategory(
@@ -374,12 +380,13 @@ export function groupFeedItems(rawFeedItems: FeedItemChild[], filter: FeedFilter
       (count, first) => {
         const u = first.data as WhatsNewUpdate;
         return {
-          title: `${count} League Updates`,
+          title: `${count} League Update${count === 1 ? '' : 's'}`,
           preview: `Latest: ${u.title}`,
           latestDate: u.createdAt,
         };
       },
       'League Update',
+      groupSingleLeagueUpdates,
     );
   }
 
@@ -392,6 +399,15 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
   const [friendActivities, setFriendActivities] = useState<FriendActivity[]>([]);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const [markingCategories, setMarkingCategories] = useState<Set<WhatsNewCategory>>(() => new Set());
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 639px)');
+    const updateViewport = () => setIsMobileViewport(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener('change', updateViewport);
+    return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -446,7 +462,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
   ];
 
   const totalRawCount = rawFeedItems.length;
-  const feedItems = groupFeedItems(rawFeedItems, filter);
+  const feedItems = groupFeedItems(rawFeedItems, filter, isMobileViewport);
 
   // Group expansion controls
   const groupedCategoriesInFeed = feedItems
@@ -606,29 +622,31 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
             </div>
 
             {/* Roster Lock & Actions */}
-            <div className="flex items-center gap-3">
-              <div className="flex flex-col md:text-right pr-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2 sm:flex-col sm:items-end sm:border-0 sm:pb-0 sm:pr-2">
                 <span className="text-[10px] uppercase font-bold text-[var(--text-muted)] tracking-wider">
                   Roster Lock
                 </span>
-                <span className="text-xs font-bold text-[var(--text-primary)]">
+                <span className="text-right text-xs font-bold text-[var(--text-primary)]">
                   {formatUtcDate(gameweek.deadline)} UTC
                 </span>
               </div>
 
-              <Link
-                href="/lineups"
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-linear-to-r from-amber-500 to-orange-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:from-amber-400 hover:to-orange-500 transition-all shrink-0"
-              >
-                <span>Edit Lineup</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-              <Link
-                href={gameweek.href}
-                className="inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] transition-all shrink-0"
-              >
-                <span>GW Info</span>
-              </Link>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+                <Link
+                  href="/lineups"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-linear-to-r from-amber-500 to-orange-600 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm hover:from-amber-400 hover:to-orange-500 transition-all sm:w-auto sm:px-4"
+                >
+                  <span>Edit Lineup</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href={gameweek.href}
+                  className="inline-flex w-full items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] transition-all sm:w-auto sm:px-3.5"
+                >
+                  <span>GW Info</span>
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -654,7 +672,11 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
               borderBottom: '1px solid color-mix(in srgb, var(--accent-primary) 18%, var(--border))',
             }}
           >
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div
+              role="group"
+              aria-label="Filter dashboard updates"
+              className="flex min-w-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain sm:flex-1 sm:flex-wrap sm:overflow-visible"
+            >
               <span
                 className="text-xs font-bold uppercase tracking-wider mr-1.5 hidden md:inline"
                 style={{ color: 'var(--text-muted)' }}
@@ -666,7 +688,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
               <button
                 type="button"
                 onClick={() => setFilter('all')}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
                 style={{
                   background: filter === 'all' ? 'var(--text-primary)' : 'transparent',
                   color: filter === 'all' ? 'var(--background)' : 'var(--text-secondary)',
@@ -691,7 +713,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
               <button
                 type="button"
                 onClick={() => setFilter('friends')}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
                 style={{
                   background: filter === 'friends' ? 'var(--accent-primary)' : 'transparent',
                   color: filter === 'friends' ? '#ffffff' : 'var(--text-secondary)',
@@ -714,7 +736,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
               <button
                 type="button"
                 onClick={() => setFilter('squad')}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
                 style={{
                   background: filter === 'squad' ? '#10b981' : 'transparent',
                   color: filter === 'squad' ? '#ffffff' : 'var(--text-secondary)',
@@ -737,7 +759,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
               <button
                 type="button"
                 onClick={() => setFilter('tournaments')}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
                 style={{
                   background: filter === 'tournaments' ? '#f59e0b' : 'transparent',
                   color: filter === 'tournaments' ? '#ffffff' : 'var(--text-secondary)',
@@ -757,13 +779,13 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
               </button>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0 self-end sm:self-auto">
+            <div className="flex w-full items-center justify-between gap-3 border-t border-[var(--border)] pt-2 sm:w-auto sm:shrink-0 sm:justify-start sm:self-auto sm:border-0 sm:pt-0">
               {hasAccordionGroups && (
                 <>
                   <button
                     type="button"
                     onClick={toggleAllExpanded}
-                    className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer sm:rounded-none sm:px-0 sm:py-0 sm:hover:bg-transparent"
                   >
                     <span>{areAllExpanded ? 'Collapse all' : 'Expand all'}</span>
                   </button>
@@ -775,7 +797,7 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
 
               <Link
                 href="/friends"
-                className="text-xs font-semibold transition-colors inline-flex items-center gap-1 hover:opacity-80"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--surface-muted)] hover:opacity-80 sm:rounded-none sm:px-0 sm:py-0 sm:hover:bg-transparent"
                 style={{ color: 'var(--accent-primary)' }}
               >
                 <span>Friends Hub</span>

@@ -94,17 +94,17 @@ export function ToastItem({ toast, isExiting, isPaused }: ToastItemProps) {
           resume(toast.id);
         }
       }}
-      className={`relative flex w-full flex-col overflow-hidden rounded-2xl border bg-[var(--surface-raised)]/95 backdrop-blur-md shadow-xl shadow-slate-900/12 dark:shadow-black/45 transition-all duration-200 ease-out transform ${config.cardTintClass} ${
+      className={`relative flex w-full flex-col overflow-hidden rounded-xl border bg-[var(--surface-raised)]/95 backdrop-blur-md shadow-xl shadow-slate-900/12 dark:shadow-black/45 transition-all duration-200 ease-out transform sm:rounded-2xl ${config.cardTintClass} ${
         isExiting ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'
       }`}
     >
       {/* Slim top category accent bar */}
       <div className={`h-0.5 w-full ${config.accentBarClass}`} />
 
-      <div className="flex items-start gap-3 p-3.5">
+      <div className="flex items-start gap-2 p-2.5 sm:gap-3 sm:p-3.5">
         {/* Category / Status Icon Tile */}
-        <div className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${config.iconTileClass}`}>
-          {renderCategoryIcon(config.categoryKey, `h-4 w-4 ${config.iconClass}`)}
+        <div className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border sm:h-9 sm:w-9 sm:rounded-xl ${config.iconTileClass}`}>
+          {renderCategoryIcon(config.categoryKey, `h-3.5 w-3.5 sm:h-4 sm:w-4 ${config.iconClass}`)}
           {config.livePulse ? (
             <span
               aria-hidden="true"
@@ -135,18 +135,18 @@ export function ToastItem({ toast, isExiting, isPaused }: ToastItemProps) {
             </div>
           ) : null}
 
-          <h4 className="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text-primary)]">
+          <h4 className="line-clamp-1 text-[13px] font-semibold leading-snug text-[var(--text-primary)] sm:line-clamp-2 sm:text-sm">
             {toast.title}
           </h4>
 
           {toast.message ? (
-            <p className="mt-1 line-clamp-3 break-words text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-[var(--text-secondary)] sm:mt-1 sm:line-clamp-3 sm:text-xs sm:leading-relaxed">
               {toast.message}
             </p>
           ) : null}
 
           {toast.action || toast.secondaryAction ? (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <div className="mt-1.5 flex flex-wrap items-center gap-2 sm:mt-2.5">
               {toast.action ? (
                 <button
                   type="button"
@@ -173,7 +173,7 @@ export function ToastItem({ toast, isExiting, isPaused }: ToastItemProps) {
                       handleDismiss();
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)]/70 px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
+                  className="hidden items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)]/70 px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60 sm:inline-flex"
                 >
                   <Check className="h-3 w-3" aria-hidden="true" />
                   <span>{toast.secondaryAction.label}</span>
@@ -188,9 +188,9 @@ export function ToastItem({ toast, isExiting, isPaused }: ToastItemProps) {
           onClick={handleDismiss}
           type="button"
           aria-label="Dismiss notification"
-          className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60"
+          className="shrink-0 rounded-lg p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60 sm:p-1"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <X className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
         </button>
       </div>
 

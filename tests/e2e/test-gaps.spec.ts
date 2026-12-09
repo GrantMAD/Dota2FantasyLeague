@@ -44,6 +44,121 @@ async function installFallbacks(page: Page) {
 }
 
 test.describe('uncovered shared UI', () => {
+  test('landing header stays on one line at phone widths', async ({ page }) => {
+    await page.goto('/');
+
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      const brand = page.getByRole('link', { name: 'Fantasy Dota 2' }).first();
+      const actions = page.locator('header nav > div');
+      const textLineCount = await brand.locator('span').evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      const brandBox = await brand.boundingBox();
+      const actionsBox = await actions.boundingBox();
+
+      expect(textLineCount).toBe(1);
+      expect(brandBox).not.toBeNull();
+      expect(actionsBox).not.toBeNull();
+      expect(brandBox!.x + brandBox!.width).toBeLessThanOrEqual(actionsBox!.x);
+    }
+  });
+
+  test('landing hero content starts closer to the header on phone widths', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto('/');
+    const hero = page.locator('main > section').first();
+    const seasonPill = page.getByText('Season 2026 Live', { exact: true }).locator('xpath=..');
+    await seasonPill.evaluate((element) =>
+      Promise.all(element.parentElement?.getAnimations().map((animation) => animation.finished) ?? [])
+    );
+
+    for (const width of [320, 375, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const headerBottom = await page.locator('header').evaluate((element) => element.getBoundingClientRect().bottom);
+      const pillTop = await seasonPill.evaluate((element) => element.getBoundingClientRect().top);
+
+      expect(pillTop - headerBottom).toBeLessThanOrEqual(32);
+    }
+
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expect(hero).toHaveClass(/sm:justify-center/);
+  });
+
+  test('signup brand starts near the top of the screen on phone widths', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/signup');
+    const brand = page.getByRole('link', { name: 'Fantasy Dota 2' }).first();
+
+    for (const width of [320, 375, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const bounds = await brand.boundingBox();
+
+      expect(bounds).not.toBeNull();
+      expect(bounds!.y).toBeLessThanOrEqual(48);
+    }
+  });
+
+  test('landing trust benefits match the centered sign-in style on phone widths', async ({ page }) => {
+    await page.goto('/');
+
+    const benefits = page.getByRole('list', { name: 'Platform benefits' });
+    const items = benefits.getByRole('listitem');
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(items).toHaveCount(3);
+      await expect(items.nth(1)).toHaveText('No credit card required');
+      const style = await benefits.evaluate((element) => {
+        const computed = getComputedStyle(element);
+        return {
+          flexWrap: computed.flexWrap,
+          justifyContent: computed.justifyContent,
+          fontSize: computed.fontSize,
+          fontWeight: computed.fontWeight,
+        };
+      });
+
+      expect(style).toEqual({
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        fontSize: '11px',
+        fontWeight: '500',
+      });
+    }
+  });
+
+  test('landing hero actions fill the mobile content width and return to inline sizing', async ({ page }) => {
+    await page.goto('/');
+
+    const signup = page.locator('#hero-signup-cta');
+    const login = page.locator('#hero-login-cta');
+    const actions = page.locator('#hero-signup-cta').locator('xpath=..');
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }));
+      const { containerWidth, signupWidth, loginWidth } = await actions.evaluate((element) => ({
+        containerWidth: element.getBoundingClientRect().width,
+        signupWidth: element.querySelector('#hero-signup-cta')!.getBoundingClientRect().width,
+        loginWidth: element.querySelector('#hero-login-cta')!.getBoundingClientRect().width,
+      }));
+
+      expect(signupWidth).toBeCloseTo(containerWidth, 0);
+      expect(loginWidth).toBeCloseTo(containerWidth, 0);
+    }
+
+    await page.setViewportSize({ width: 768, height: 900 });
+    const signupBox = await signup.boundingBox();
+    const loginBox = await login.boundingBox();
+    expect(signupBox).not.toBeNull();
+    expect(loginBox).not.toBeNull();
+    expect(signupBox!.y).toBe(loginBox!.y);
+    expect(signupBox!.width).not.toBe(loginBox!.width);
+  });
+
   test('help page keeps FAQ answers interactive in the server-rendered page', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);

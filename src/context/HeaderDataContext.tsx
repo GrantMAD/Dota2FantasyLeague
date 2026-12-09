@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/Toast';
+import { TOAST_MOBILE_MEDIA_QUERY } from '@/components/Toast/toast-theme';
 import { notificationHref } from '@/components/notification-href';
 import {
   type HeaderNotification,
@@ -20,8 +21,10 @@ import {
   type QuickStats,
 } from '@/components/header-types';
 import {
+  buildMobileNotificationCatchUpQueue,
   buildNotificationCatchUpQueue,
   canScheduleNotificationToast,
+  getMaxVisibleNotificationToasts,
   getNotificationToastsToEvict,
   shouldStartNotificationCatchUp,
   type NotificationCatchUpEntry,
@@ -238,11 +241,13 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
 
   const presentNextNotificationToastRef = useRef<() => void>(() => {});
   const presentNextNotificationToast = useCallback(() => {
+    const isMobile = window.matchMedia(TOAST_MOBILE_MEDIA_QUERY).matches;
+    const maxVisibleToasts = getMaxVisibleNotificationToasts(isMobile);
     if (!canScheduleNotificationToast(
       dashboardReadyRef.current,
       notificationToastQueue.current.length > 0,
       notificationToastTimer.current !== null,
-    )) return;
+    ) || (isMobile && activeNotificationToasts.current.length >= maxVisibleToasts)) return;
 
     const delay = activeNotificationToasts.current.length === 0 ? 0 : 1000;
     notificationToastTimer.current = window.setTimeout(() => {
@@ -250,7 +255,11 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
       const entry = notificationToastQueue.current.shift();
       if (!entry) return;
       const generation = notificationQueueGeneration.current;
-      const [oldestToast] = getNotificationToastsToEvict(activeNotificationToasts.current);
+      const currentIsMobile = window.matchMedia(TOAST_MOBILE_MEDIA_QUERY).matches;
+      const [oldestToast] = getNotificationToastsToEvict(
+        activeNotificationToasts.current,
+        getMaxVisibleNotificationToasts(currentIsMobile),
+      );
       if (oldestToast) {
         activeNotificationToasts.current = activeNotificationToasts.current
           .filter((toast) => toast.id !== oldestToast.id);
@@ -269,8 +278,31 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
           if (generation !== notificationQueueGeneration.current) return;
           activeNotificationToasts.current = activeNotificationToasts.current
             .filter((toast) => toast.id !== toastId);
+          presentNextNotificationToastRef.current();
         };
         const options = { onDismiss, stackPosition: 'bottom' as const };
+
+        if (entry.kind === 'summary') {
+          toastId = showToast(
+            `You have ${entry.unreadCount} unread notification${entry.unreadCount === 1 ? '' : 's'}`,
+            'Review them in your notification list.',
+            7000,
+            {
+              ...options,
+              notificationType: 'digest',
+              action: {
+                label: 'View notifications',
+                onClick: () => {
+                  clearQueue();
+                  activeRouter.push('/notifications?category=unread');
+                },
+              },
+            },
+          );
+          activeNotificationToasts.current.push({ id: toastId });
+          presentNextNotificationToastRef.current();
+          return;
+        }
 
         if (entry.kind === 'remaining') {
           toastId = showToast(
@@ -417,7 +449,9 @@ export function HeaderDataProvider({ children }: { children: ReactNode }) {
           seenNotificationIds.current.add(notification.id);
         }
         notificationToastQueue.current.push(
-          ...buildNotificationCatchUpQueue(uniqueNotifications, totalUnread),
+          ...(window.matchMedia(TOAST_MOBILE_MEDIA_QUERY).matches
+            ? buildMobileNotificationCatchUpQueue(totalUnread)
+            : buildNotificationCatchUpQueue(uniqueNotifications, totalUnread)),
         );
         catchUpLoading.current = false;
         presentNextNotificationToastRef.current();

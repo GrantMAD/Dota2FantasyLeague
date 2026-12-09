@@ -32,6 +32,10 @@ describe('DashboardLiveMatches', () => {
     expect(markup).toContain('var(--surface-raised)');
     expect(markup).toContain('var(--text-primary)');
     expect(markup).toContain('Live Box Score');
+    expect(markup).toContain('flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between');
+    expect(markup).toContain('mt-0.5 text-xs sm:mt-0');
+    expect(markup).toContain('self-end items-center gap-1.5');
+    expect(markup).toContain('sm:self-auto');
   });
 
   it('shows Bench Players Playing when only bench players match a live fixture, and + Bench Players when starters also play', async () => {

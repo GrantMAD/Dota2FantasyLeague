@@ -125,6 +125,28 @@ describe('groupFeedItems (Accordion UX)', () => {
     }
   });
 
+  it('uses the accordion summary style for a single league update only when enabled', () => {
+    const leagueUpdate = update(1, 'league', 'You moved up in your league');
+    const rawFeed: FeedItemChild[] = [
+      { type: 'update', data: leagueUpdate },
+    ];
+
+    expect(groupFeedItems(rawFeed, 'all')).toEqual(rawFeed);
+
+    for (const filter of ['all', 'squad'] as const) {
+      expect(groupFeedItems(rawFeed, filter, true)).toMatchObject([
+        {
+          type: 'group',
+          category: 'league',
+          count: 1,
+          title: '1 League Update',
+          label: 'League Update',
+          items: [{ type: 'update', data: leagueUpdate }],
+        },
+      ]);
+    }
+  });
+
   it('groups distinct categories separately and preserves single items', () => {
     const raw: FeedItemChild[] = [
       { type: 'friend', data: activity(1, 'transfer', 6) },

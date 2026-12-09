@@ -177,11 +177,11 @@ export default function SignupPage() {
       <AuthBackground />
 
       {/* ── LAYOUT ───────────────────────────────────────────────────────── */}
-      <div className="relative z-10 flex min-h-screen items-center justify-center py-14 px-4">
+      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-6 lg:py-14">
         <div className="flex w-full max-w-5xl flex-col lg:flex-row lg:gap-0">
 
         {/* ── LEFT PANEL (brand story) ───────────────────────────────────── */}
-        <div className="flex flex-col justify-center py-10 lg:w-[400px] lg:shrink-0 lg:pr-12 xl:w-[440px] xl:pr-16">
+        <div className="flex flex-col justify-center py-4 lg:w-[400px] lg:shrink-0 lg:py-10 lg:pr-12 xl:w-[440px] xl:pr-16">
           <div className="w-full">
           {/* Logo */}
           <Link href="/" className="group mb-10 flex items-center gap-3 self-start">

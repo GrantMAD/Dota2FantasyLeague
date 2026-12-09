@@ -1,6 +1,8 @@
 import {
+  buildMobileNotificationCatchUpQueue,
   buildNotificationCatchUpQueue,
   canScheduleNotificationToast,
+  getMaxVisibleNotificationToasts,
   getNotificationToastsToEvict,
   shouldStartNotificationCatchUp,
 } from './notification-catch-up';
@@ -18,6 +20,13 @@ function notification(id: number, createdAt: string, isRead = false): HeaderNoti
 }
 
 describe('buildNotificationCatchUpQueue', () => {
+  it('uses one count-based summary for mobile catch-up notifications', () => {
+    expect(buildMobileNotificationCatchUpQueue(4)).toEqual([
+      { kind: 'summary', unreadCount: 4 },
+    ]);
+    expect(buildMobileNotificationCatchUpQueue(0)).toEqual([]);
+  });
+
   it('orders unread notifications oldest first and omits read notifications', () => {
     const queue = buildNotificationCatchUpQueue([
       notification(3, '2026-10-03T00:00:00.000Z'),
@@ -56,6 +65,13 @@ describe('buildNotificationCatchUpQueue', () => {
     it('keeps three visible and evicts the oldest before appending a fourth', () => {
       expect(getNotificationToastsToEvict(['first', 'second'])).toEqual([]);
       expect(getNotificationToastsToEvict(['first', 'second', 'third'])).toEqual(['first']);
+    });
+
+    it('limits mobile to one visible toast while preserving the desktop limit', () => {
+      expect(getMaxVisibleNotificationToasts(true)).toBe(1);
+      expect(getMaxVisibleNotificationToasts(false)).toBe(3);
+      expect(getNotificationToastsToEvict(['first'], getMaxVisibleNotificationToasts(true)))
+        .toEqual(['first']);
     });
   });
 

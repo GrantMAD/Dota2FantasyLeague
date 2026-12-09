@@ -243,8 +243,8 @@ export function DashboardGoalProgress({
 
                 {targetPoints !== null ? (
                   <>
-                    <div className="flex items-baseline justify-between mb-2">
-                      <div className="flex items-baseline gap-1.5">
+                    <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+                      <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                         <span className="text-xl font-black font-mono" style={{ color: 'var(--text-primary)' }}>
                           {totalPoints.toFixed(1)}
                         </span>
@@ -252,7 +252,7 @@ export function DashboardGoalProgress({
                           / {targetPoints.toFixed(1)} pts
                         </span>
                       </div>
-                      <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                      <span className="text-[11px] font-medium sm:text-right" style={{ color: 'var(--text-muted)' }}>
                         {totalPoints >= targetPoints
                           ? '🎉 Goal Reached!'
                           : `${(targetPoints - totalPoints).toFixed(1)} pts needed`}

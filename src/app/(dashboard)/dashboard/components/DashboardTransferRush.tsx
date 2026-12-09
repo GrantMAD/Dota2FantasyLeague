@@ -50,6 +50,10 @@ function CountdownDisplay({ seconds }: { seconds: number }) {
   );
 }
 
+export function getMobileActivityPulseMessage(message: string): string {
+  return message.replace(/\. Beat the deadline rush before lock!$/i, '.');
+}
+
 export function getRushBadgeMeta(
   isLocked: boolean,
   isRushActive: boolean,
@@ -150,7 +154,7 @@ export function DashboardTransferRush({
         aria-label="Loading transfer rush data"
       >
         <div className="flex items-center justify-between pb-3" style={{ borderBottom: '1px solid var(--border)' }}>
-          <div className="flex items-center gap-3">
+          <div className="flex items-start gap-3 sm:items-center">
             <div className="w-10 h-10 rounded-xl bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)]" />
             <div className="space-y-1.5">
               <div className="h-4 w-36 rounded bg-[var(--surface-muted)] dark:bg-[var(--surface-muted)]" />
@@ -211,29 +215,29 @@ export function DashboardTransferRush({
         className="flex flex-wrap items-center justify-between gap-4 pb-4"
         style={{ borderBottom: '1px solid var(--border)' }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-start gap-3 sm:items-center">
           <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:mt-0 sm:h-10 sm:w-10 sm:rounded-xl ${
               isRushActive
                 ? 'bg-amber-500/20 text-amber-500 dark:text-amber-400'
                 : 'bg-teal-500/15 text-teal-600 dark:text-teal-400'
             }`}
           >
-            {isRushActive ? <Flame className="w-5 h-5" /> : <Zap className="w-5 h-5" />}
+            {isRushActive ? <Flame className="h-4 w-4 sm:h-5 sm:w-5" /> : <Zap className="h-4 w-4 sm:h-5 sm:w-5" />}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-2">
               <h3
                 className="text-base sm:text-lg font-bold tracking-tight"
                 style={{ color: 'var(--text-primary)' }}
               >
                 Transfer Deadline Rush
               </h3>
-              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${headerBadgeStyle}`}>
+              <span className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold ${headerBadgeStyle}`}>
                 {badgeLabel}
               </span>
             </div>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            <p className="mt-1 text-xs sm:mt-0" style={{ color: 'var(--text-muted)' }}>
               GW {gameweek.gameweekNumber} Deadline Tracking & Global Player Demand
             </p>
           </div>
@@ -241,7 +245,7 @@ export function DashboardTransferRush({
 
         {/* Live Countdown Clock */}
         <div
-          className="flex items-center gap-3 px-4 py-2 rounded-xl"
+          className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-2 sm:w-auto sm:justify-start"
           style={{
             background: 'var(--surface-raised)',
             border: '1px solid var(--border)',
@@ -313,15 +317,23 @@ export function DashboardTransferRush({
           }}
         >
           <Activity className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-          <div className="truncate">
-            <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-              Market Pulse:{' '}
+          <div className="min-w-0 flex-1 truncate">
+            <span className="sm:hidden">
+              <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Market Pulse:{' '}
+              </span>
+              <span>{getMobileActivityPulseMessage(activityPulses[0].message)}</span>
             </span>
-            <span>{activityPulses[0].message}</span>
+            <span className="hidden sm:inline">
+              <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Market Pulse:{' '}
+              </span>
+              <span>{activityPulses[0].message}</span>
+            </span>
           </div>
           {totalTransfersInWindow > 0 && (
             <span
-              className="ml-auto shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-md"
+              className="ml-auto shrink-0 px-2 py-0.5 text-[11px] font-medium"
               style={{
                 background: 'var(--surface-muted)',
                 color: 'var(--text-secondary)',

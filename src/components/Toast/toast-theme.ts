@@ -1,5 +1,7 @@
 import type { ToastType } from './ToastContext';
 
+export const TOAST_MOBILE_MEDIA_QUERY = '(max-width: 639px)';
+
 export type ToastCategoryKey =
   | 'live'
   | 'deadline'

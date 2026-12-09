@@ -65,8 +65,8 @@ export function DashboardLiveMatches({
 
   return (
     <section aria-labelledby="live-matches-heading" className="mb-8">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="mb-4 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-2.5 sm:items-center">
           <div className="relative flex h-7 w-7 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/15 text-rose-600 dark:text-rose-400">
             <Radio className="h-4 w-4 animate-pulse" />
             <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5">
@@ -74,16 +74,16 @@ export function DashboardLiveMatches({
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
             </span>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <h3 id="live-matches-heading" className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
                 Live Matches
               </h3>
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+              <span className="shrink-0 rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
                 {matches.length} {matches.length === 1 ? 'Game' : 'Games'} Live
               </span>
             </div>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            <p className="mt-0.5 text-xs sm:mt-0" style={{ color: 'var(--text-muted)' }}>
               Esports fixtures currently in progress
             </p>
           </div>
@@ -91,7 +91,7 @@ export function DashboardLiveMatches({
 
         <Link
           href="/matches?status=live"
-          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold transition-opacity hover:opacity-80"
+          className="inline-flex self-end items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-[var(--surface-muted)] hover:opacity-80 sm:self-auto sm:rounded-none sm:px-0 sm:py-0 sm:hover:bg-transparent"
           style={{ color: 'var(--accent-primary)' }}
         >
           View All Matches

@@ -1,23 +1,58 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useToast, useToastState } from './ToastContext';
 import { ToastItem } from './ToastItem';
+import { TOAST_MOBILE_MEDIA_QUERY } from './toast-theme';
 
 export function ToastContainer() {
   const { toasts, exitingToastIds, pausedToastIds } = useToastState();
-  const { dismissAll } = useToast();
+  const { dismissAll, pause, resume } = useToast();
+  const [isMobile, setIsMobile] = useState(false);
+  const mobileHiddenToastIds = useRef(new Set<string>());
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(TOAST_MOBILE_MEDIA_QUERY);
+    const updateViewport = () => setIsMobile(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener('change', updateViewport);
+    return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobile) {
+      mobileHiddenToastIds.current.forEach(resume);
+      mobileHiddenToastIds.current.clear();
+      return;
+    }
+
+    const visibleToastId = toasts[0]?.id;
+    const activeToastIds = new Set(toasts.map((toast) => toast.id));
+    mobileHiddenToastIds.current.forEach((id) => {
+      if (!activeToastIds.has(id)) mobileHiddenToastIds.current.delete(id);
+    });
+
+    toasts.forEach((toast) => {
+      if (toast.id === visibleToastId) {
+        if (mobileHiddenToastIds.current.delete(toast.id)) resume(toast.id);
+      } else {
+        mobileHiddenToastIds.current.add(toast.id);
+        pause(toast.id);
+      }
+    });
+  }, [isMobile, pause, resume, toasts]);
 
   if (toasts.length === 0) return null;
+  const visibleToasts = isMobile ? toasts.slice(0, 1) : toasts;
 
   return (
     <div
       aria-live="polite"
       aria-label="Notifications"
-      className="pointer-events-none fixed inset-x-3 top-3 z-[9999] flex flex-col gap-2.5 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-5 sm:w-[24rem]"
+      className="pointer-events-none fixed inset-x-3 top-3 z-[9999] mx-auto flex w-auto max-w-[24rem] flex-col gap-2 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-5 sm:mx-0 sm:w-[24rem] sm:gap-2.5"
     >
-      {toasts.length >= 2 ? (
+      {toasts.length >= 2 && !isMobile ? (
         <div className="flex justify-end">
           <button
             type="button"
@@ -30,7 +65,7 @@ export function ToastContainer() {
         </div>
       ) : null}
 
-      {toasts.map((toast) => (
+      {visibleToasts.map((toast) => (
         <div
           key={toast.id}
           className={`toast-stack-item pointer-events-auto ${exitingToastIds.has(toast.id) ? 'is-exiting' : 'animate-toast-in'}`}

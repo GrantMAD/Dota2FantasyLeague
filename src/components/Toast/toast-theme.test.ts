@@ -90,6 +90,10 @@ describe('toast-theme', () => {
     expect(markup).toContain('Team Spirit vs Liquid is live');
     expect(markup).toContain('Open');
     expect(markup).toContain('Mark read');
+    expect(markup).toContain('line-clamp-1');
+    expect(markup).toContain('line-clamp-2 break-words');
+    expect(markup).toContain('hidden items-center');
+    expect(markup).toContain('sm:inline-flex');
     expect(markup).toContain('animation-play-state:paused');
   });
 });

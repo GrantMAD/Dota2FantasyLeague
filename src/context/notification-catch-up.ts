@@ -2,10 +2,22 @@ import type { HeaderNotification } from '@/components/header-types';
 
 export type NotificationCatchUpEntry =
   | { kind: 'notification'; notification: HeaderNotification }
-  | { kind: 'remaining' };
+  | { kind: 'remaining' }
+  | { kind: 'summary'; unreadCount: number };
 
 export const MAX_NOTIFICATION_CATCH_UP_TOASTS = 5;
 export const MAX_VISIBLE_NOTIFICATION_TOASTS = 3;
+export const MAX_MOBILE_VISIBLE_NOTIFICATION_TOASTS = 1;
+
+export function getMaxVisibleNotificationToasts(isMobile: boolean): number {
+  return isMobile
+    ? MAX_MOBILE_VISIBLE_NOTIFICATION_TOASTS
+    : MAX_VISIBLE_NOTIFICATION_TOASTS;
+}
+
+export function buildMobileNotificationCatchUpQueue(unreadCount: number): NotificationCatchUpEntry[] {
+  return unreadCount > 0 ? [{ kind: 'summary', unreadCount }] : [];
+}
 
 export function shouldStartNotificationCatchUp(
   userId: string | null,

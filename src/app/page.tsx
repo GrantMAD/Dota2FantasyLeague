@@ -109,32 +109,32 @@ export default async function Home() {
       {/* NAV */}
       <header className="sticky top-0 z-50 border-b border-white/5 backdrop-blur-xl"
         style={{ background: 'rgba(5, 8, 15, 0.85)' }}>
-        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="group flex items-center gap-3 font-bold text-xl">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950/80 ring-1 ring-amber-500/40 shadow-[0_0_20px_rgba(245,158,11,0.15)] transition-all group-hover:shadow-[0_0_30px_rgba(245,158,11,0.3)] group-hover:ring-amber-400/60">
-              <BrandLogo className="h-8 w-8" priority />
+        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-0 sm:px-6 lg:px-8">
+          <Link href="/" className="group flex shrink-0 items-center gap-2 whitespace-nowrap font-bold text-sm sm:gap-3 sm:text-xl">
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-slate-950/80 ring-1 ring-amber-500/40 shadow-[0_0_20px_rgba(245,158,11,0.15)] transition-all group-hover:shadow-[0_0_30px_rgba(245,158,11,0.3)] group-hover:ring-amber-400/60 sm:h-10 sm:w-10">
+              <BrandLogo className="h-6 w-6 sm:h-8 sm:w-8" priority />
             </div>
             <span className="bg-linear-to-r from-amber-400 via-orange-400 to-amber-500 bg-clip-text text-transparent">
               Fantasy Dota 2
             </span>
           </Link>
 
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             {isLoggedIn ? (
               <Link
                 href="/dashboard"
-                className="rounded-xl bg-linear-to-r from-amber-500 to-orange-600 px-5 py-2 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:-translate-y-0.5 hover:shadow-orange-500/35"
+                className="whitespace-nowrap rounded-xl bg-linear-to-r from-amber-500 to-orange-600 px-3 py-2 text-xs font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:-translate-y-0.5 hover:shadow-orange-500/35 sm:px-5 sm:text-sm"
               >
                 Dashboard &rarr;
               </Link>
             ) : (
               <>
-                <Link href="/login" className="text-sm font-medium text-slate-400 transition-colors hover:text-white">
+                <Link href="/login" className="whitespace-nowrap text-xs font-medium text-slate-400 transition-colors hover:text-white sm:text-sm">
                   Sign In
                 </Link>
                 <Link
                   href="/signup"
-                  className="rounded-xl bg-linear-to-r from-amber-500 to-orange-600 px-5 py-2 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:-translate-y-0.5 hover:shadow-orange-500/35"
+                  className="whitespace-nowrap rounded-xl bg-linear-to-r from-amber-500 to-orange-600 px-3 py-2 text-xs font-bold text-white shadow-lg shadow-orange-500/20 transition-all hover:-translate-y-0.5 hover:shadow-orange-500/35 sm:px-5 sm:text-sm"
                 >
                   Get Started
                 </Link>
@@ -146,7 +146,7 @@ export default async function Home() {
 
       <main>
         {/* CINEMATIC HERO */}
-        <section className="relative flex min-h-[92vh] flex-col items-center justify-center overflow-hidden px-4 py-20">
+        <section className="relative flex min-h-[92vh] flex-col items-center justify-start overflow-hidden px-4 pt-6 pb-16 sm:justify-center sm:py-20">
           <ParticleCanvas />
 
           {/* Ambient orbs */}
@@ -188,12 +188,12 @@ export default async function Home() {
                   set your lineup before the deadline, and battle managers worldwide for glory.
                 </p>
 
-                <div className="animate-fade-up-delay-3 flex flex-col gap-4 sm:flex-row">
+                <div className="animate-fade-up-delay-3 flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
                   {isLoggedIn ? (
                     <Link
                       href="/dashboard"
                       id="hero-dashboard-cta"
-                      className="animate-glow-pulse inline-flex items-center gap-2 rounded-2xl bg-linear-to-r from-amber-500 to-orange-600 px-8 py-4 text-lg font-black text-white transition-all hover:-translate-y-1 hover:from-amber-400 hover:to-orange-500"
+                      className="animate-glow-pulse inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-amber-500 to-orange-600 px-8 py-4 text-lg font-black text-white transition-all hover:-translate-y-1 hover:from-amber-400 hover:to-orange-500 sm:w-auto"
                     >
                       Go to Dashboard
                       <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
@@ -203,7 +203,7 @@ export default async function Home() {
                       <Link
                         href="/signup"
                         id="hero-signup-cta"
-                        className="animate-glow-pulse inline-flex items-center gap-2 rounded-2xl bg-linear-to-r from-amber-500 to-orange-600 px-8 py-4 text-lg font-black text-white transition-all hover:-translate-y-1 hover:from-amber-400 hover:to-orange-500"
+                        className="animate-glow-pulse inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-amber-500 to-orange-600 px-8 py-4 text-lg font-black text-white transition-all hover:-translate-y-1 hover:from-amber-400 hover:to-orange-500 sm:w-auto"
                       >
                         Create Free Account
                         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
@@ -211,7 +211,7 @@ export default async function Home() {
                       <Link
                         href="/login"
                         id="hero-login-cta"
-                        className="inline-flex items-center gap-2 rounded-2xl border border-slate-600/60 bg-slate-900/60 px-8 py-4 text-lg font-bold text-slate-200 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-slate-500 hover:bg-slate-800/80"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-600/60 bg-slate-900/60 px-8 py-4 text-lg font-bold text-slate-200 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-slate-500 hover:bg-slate-800/80 sm:w-auto"
                       >
                         Sign In
                       </Link>
@@ -220,16 +220,19 @@ export default async function Home() {
                 </div>
 
                 {/* Trust row */}
-                <div className="animate-fade-up-delay-3 mt-8 flex flex-wrap items-center gap-6 text-xs font-semibold text-slate-500">
-                  {['Free to play', 'No credit card required', 'Live match data'].map((t) => (
-                    <span key={t} className="flex items-center gap-1.5">
-                      <svg className="h-3.5 w-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <ul
+                  aria-label="Platform benefits"
+                  className="animate-fade-up-delay-3 mt-6 flex w-full flex-wrap justify-center gap-4 text-[11px] font-medium text-slate-600 sm:mt-8 sm:w-auto sm:justify-start sm:gap-6 sm:text-xs sm:font-semibold sm:text-slate-500"
+                >
+                  {['Free to play', 'No credit card required', 'Live match data'].map((label) => (
+                    <li key={label} className="flex items-center gap-1.5 whitespace-nowrap">
+                      <svg className="h-3 w-3 text-emerald-600 sm:h-3.5 sm:w-3.5 sm:text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
-                      {t}
-                    </span>
+                      {label}
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
 
               {/* Right — mock squad card */}
