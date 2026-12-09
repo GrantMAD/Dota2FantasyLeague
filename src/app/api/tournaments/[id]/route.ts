@@ -125,26 +125,39 @@ async function getHandler(request: NextRequest, context: RouteContext) {
       matches = (matchData ?? []) as MatchRecord[];
     }
 
-    // 4. Resolve teams and logos
+    // 4. Resolve teams, logos, and completed-match player stats presence in parallel
     const teamIds = [
       ...new Set([
         ...seriesList.flatMap((series) => [series.team_a_id, series.team_b_id]),
         ...matches.flatMap((match) => [match.team_a_id, match.team_b_id]),
       ]),
     ].filter((id): id is number => id !== null);
+    const completedMatchIds = matches
+      .filter((match) => match.status === 'completed')
+      .map((match) => match.id);
 
-    let teams: TeamRecord[] = [];
-    if (teamIds.length > 0) {
-      const { data: teamData } = await supabase
-        .from('professional_teams')
-        .select('id, name, slug, region, logo_url')
-        .in('id', teamIds);
-      teams = (teamData ?? []) as TeamRecord[];
-    }
+    const [teamResult, statsResult] = await Promise.all([
+      teamIds.length > 0
+        ? supabase
+            .from('professional_teams')
+            .select('id, name, slug, region, logo_url')
+            .in('id', teamIds)
+        : Promise.resolve({ data: [] as TeamRecord[] }),
+      completedMatchIds.length > 0
+        ? supabase
+            .from('match_player_stats')
+            .select('match_id')
+            .in('match_id', completedMatchIds)
+        : Promise.resolve({ data: [] as Array<{ match_id: number }> }),
+    ]);
 
+    const teams = (teamResult.data ?? []) as TeamRecord[];
+    const matchesWithPlayerStats = new Set(
+      ((statsResult.data ?? []) as Array<{ match_id: number }>).map((row) => row.match_id),
+    );
     const teamById = new Map(teams.map((team) => [team.id, team] as const));
 
-    // 5. Enrich matches with team objects, best_of, and duration_seconds
+    // 5. Enrich matches with team objects, best_of, duration_seconds, and has_player_stats
     const enrichedMatches = matches.map((match) => {
       const sInfo = seriesMap.get(match.series_id);
       const teamA = match.team_a_id === null ? undefined : teamById.get(match.team_a_id);
@@ -157,6 +170,7 @@ async function getHandler(request: NextRequest, context: RouteContext) {
         series_number: sInfo?.series_number || 1,
         scheduled_at: match.scheduled_time,
         duration_seconds: match.duration_minutes ? match.duration_minutes * 60 : null,
+        has_player_stats: matchesWithPlayerStats.has(match.id),
         radiant_team_id: match.team_a_id,
         dire_team_id: match.team_b_id,
         radiant_team: teamA ? { ...teamA, tag: teamA.name.slice(0, 4).toUpperCase() } : null,
