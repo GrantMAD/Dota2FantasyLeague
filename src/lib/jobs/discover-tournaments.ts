@@ -9,7 +9,7 @@
 
 import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import type { DataProvider, TournamentData } from '../data-providers/provider-interface';
-import { isSeparateTournamentEdition } from './tournament-edition';
+import { isSeparateTournamentEdition, isTier1Tournament } from './tournament-edition';
 import type { Tournament } from '@/types/database';
 import { isDisqualifiedTournament } from './match-tournament-eligibility';
 
@@ -106,6 +106,13 @@ export async function discoverTournaments(): Promise<DiscoveryResult> {
             : null;
 
           const isDisqualified = isDisqualifiedTournament(providerId, startDate, endDate);
+
+          if (!existing && !isTier1Tournament(tournament.tier, source)) {
+            console.log(
+              `[discoverTournaments] Skipping non-Tier-1 ${source} tournament "${tournament.name}" (tier: ${tournament.tier ?? 'unset'})`
+            );
+            continue;
+          }
 
           if (existing) {
             // Preserve manual admin exclusions: never re-enable an excluded, non-eligible, or disqualified tournament

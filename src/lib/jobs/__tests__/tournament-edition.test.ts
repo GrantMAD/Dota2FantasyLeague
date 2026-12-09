@@ -1,4 +1,4 @@
-import { isSeparateTournamentEdition } from '../tournament-edition';
+import { isSeparateTournamentEdition, isTier1Tournament } from '../tournament-edition';
 
 describe('isSeparateTournamentEdition', () => {
   it('treats overlapping or nearby dates within 21 days as the same edition', () => {
@@ -14,5 +14,15 @@ describe('isSeparateTournamentEdition', () => {
   it('handles missing or invalid dates safely', () => {
     expect(isSeparateTournamentEdition(null, '2026-12-08')).toBe(false);
     expect(isSeparateTournamentEdition('invalid-date', '2026-12-08')).toBe(false);
+  });
+});
+
+describe('isTier1Tournament', () => {
+  it('accepts Tier 1 STRATZ tiers and rejects generic Professional or OpenDota-only leagues', () => {
+    expect(isTier1Tournament('MAJOR', 'stratz')).toBe(true);
+    expect(isTier1Tournament('INTERNATIONAL', 'stratz')).toBe(true);
+    expect(isTier1Tournament('PROFESSIONAL', 'stratz')).toBe(false);
+    expect(isTier1Tournament('Professional', 'opendota')).toBe(false);
+    expect(isTier1Tournament(null, 'stratz')).toBe(false);
   });
 });

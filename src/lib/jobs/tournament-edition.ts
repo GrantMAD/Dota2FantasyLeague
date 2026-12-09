@@ -18,3 +18,25 @@ export function isSeparateTournamentEdition(
   if (!Number.isFinite(endMs) || !Number.isFinite(startMs)) return false;
   return startMs - endMs > gapDays * MS_PER_DAY;
 }
+
+const TIER_1_STRATZ_TIERS = new Set([
+  'MAJOR',
+  'INTERNATIONAL',
+  'MINOR',
+  'DPC_LEAGUE',
+  'DPC_LEAGUE_FINALS',
+]);
+
+/**
+ * Returns true if a provider tournament is Tier 1 / Premier-level.
+ * OpenDota tags all pro leagues as 'Professional' without tier granularity,
+ * so OpenDota alone cannot create new Tier 1 tournaments.
+ */
+export function isTier1Tournament(
+  tier: string | null | undefined,
+  source: 'stratz' | 'opendota',
+): boolean {
+  if (source === 'opendota') return false;
+  if (!tier) return false;
+  return TIER_1_STRATZ_TIERS.has(tier.trim().toUpperCase());
+}
