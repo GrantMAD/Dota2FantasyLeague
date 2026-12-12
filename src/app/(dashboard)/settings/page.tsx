@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { canOptimizeImage } from '@/lib/optimized-image';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTheme, type Theme } from '@/components/theme/ThemeProvider';
 import { useToast } from '@/components/Toast';
 import { useHeaderData } from '@/context/HeaderDataContext';
@@ -30,8 +30,11 @@ import {
   Sparkles,
   Check
 } from 'lucide-react';
-
-type SettingsTab = 'overview' | 'account' | 'profile' | 'notifications' | 'security';
+import {
+  getSettingsSavePayload,
+  parseSettingsTab,
+  type SettingsTab,
+} from '@/lib/settings-tabs';
 
 const inputClass =
   'w-full rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20';
@@ -64,13 +67,10 @@ function SettingsContent() {
   const toast = useToast();
   const { updateProfile } = useHeaderData();
   const { theme, setTheme } = useTheme();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get('section');
-  const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
-    return requestedSection === 'account' || requestedSection === 'profile' || requestedSection === 'notifications' || requestedSection === 'security'
-      ? requestedSection
-      : 'overview';
-  });
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() => parseSettingsTab(requestedSection));
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -156,15 +156,20 @@ function SettingsContent() {
     void loadProfile();
   }, [loadProfile]);
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL parameters are an external tab source
+    setActiveTab(parseSettingsTab(requestedSection));
+  }, [requestedSection]);
+
   const changeTab = (tab: SettingsTab) => {
     setActiveTab(tab);
-    const url = new URL(window.location.href);
-    if (tab === 'overview') url.searchParams.delete('section');
-    else url.searchParams.set('section', tab);
-    window.history.replaceState({}, '', `${url.pathname}${url.search}`);
+    const params = new URLSearchParams(searchParams.toString());
+    if (tab === 'overview') params.delete('section');
+    else params.set('section', tab);
+    router.replace(`/settings${params.size > 0 ? `?${params.toString()}` : ''}`, { scroll: false });
   };
 
-  const handleSave = async () => {
+  const handleSave = async (tab: 'account' | 'profile') => {
     setSaving(true);
     setMessage(null);
     setMessageIsError(false);
@@ -173,13 +178,7 @@ function SettingsContent() {
       const res = await fetchWithAuth('/api/user/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: formData.username,
-          display_name: formData.displayName,
-          bio: formData.bio,
-          country_code: formData.countryCode,
-          timezone: formData.timezone,
-        }),
+        body: JSON.stringify(getSettingsSavePayload(tab, formData)),
       });
 
       const data = (await res.json()) as {
@@ -189,16 +188,25 @@ function SettingsContent() {
           display_name?: string | null;
           avatar_url?: string | null;
           bio?: string | null;
+          country_code?: string | null;
+          timezone?: string | null;
         };
         error?: string;
       };
       if (!res.ok || !data.profile) throw new Error(data.error || 'Unable to save settings');
       setFormData((current) => ({
         ...current,
-        username: data.profile?.username || current.username,
-        email: data.profile?.email || current.email,
-        displayName: data.profile?.display_name || current.displayName,
-        bio: data.profile?.bio ?? current.bio,
+        ...(tab === 'account'
+          ? {
+            username: data.profile?.username || current.username,
+            email: data.profile?.email || current.email,
+            countryCode: data.profile?.country_code ?? current.countryCode,
+            timezone: data.profile?.timezone ?? current.timezone,
+          }
+          : {
+            displayName: data.profile?.display_name || current.displayName,
+            bio: data.profile?.bio ?? current.bio,
+          }),
       }));
       updateProfile(data.profile);
       setMessage('Settings saved successfully');
@@ -684,7 +692,7 @@ function SettingsContent() {
 
                 <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border)] pt-6">
                   <button
-                    onClick={handleSave}
+                    onClick={() => void handleSave('account')}
                     disabled={saving}
                     className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-6 py-3 font-bold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-60 shadow-md"
                   >
@@ -923,7 +931,7 @@ function SettingsContent() {
 
                 <div className="pt-2">
                   <button
-                    onClick={handleSave}
+                    onClick={() => void handleSave('profile')}
                     disabled={saving}
                     className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-6 py-3 font-bold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-60 shadow-md"
                   >

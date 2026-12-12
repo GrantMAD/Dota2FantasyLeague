@@ -3,6 +3,8 @@
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useMemo, useState, useEffect } from 'react';
 import { Plus, Search, Pencil, Trash2, Users } from 'lucide-react';
+import { useToast } from '@/components/Toast';
+import { ADMIN_PLAYER_ROLES } from '@/lib/admin-player-mutations';
 
 
 interface PlayerRecord {
@@ -25,10 +27,13 @@ interface PlayerApiRow {
 }
 
 export default function AdminPlayersPage() {
+  const toast = useToast();
   const [players, setPlayers] = useState<PlayerRecord[]>([]);
   const [query, setQuery] = useState('');
   const [rosteredOnly, setRosteredOnly] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [draft, setDraft] = useState<PlayerRecord>({
     id: 0,
     name: '',
@@ -82,34 +87,94 @@ export default function AdminPlayersPage() {
 
   const totalValue = players.reduce((sum, player) => sum + player.price, 0);
 
-  const handleSave = () => {
-    if (!draft.name.trim() || !draft.team.trim()) return;
+  const handleSave = async () => {
+    const name = draft.name.trim();
+    const team = draft.team.trim();
+    if (!name || !team) {
+      setFormError('Name and team are required.');
+      return;
+    }
+    if (!ADMIN_PLAYER_ROLES.includes(draft.role as (typeof ADMIN_PLAYER_ROLES)[number])) {
+      setFormError('Choose a valid player role.');
+      return;
+    }
+    if (!Number.isFinite(draft.price) || draft.price < 0) {
+      setFormError('Price must be zero or greater.');
+      return;
+    }
 
-    setPlayers((current) => {
-      if (draft.id) {
-        return current.map((player) => (player.id === draft.id ? draft : player));
-      }
-      return [{ ...draft, id: Date.now() }, ...current];
-    });
+    setSaving(true);
+    setFormError(null);
+    const isEditing = draft.id > 0;
+    const payload = {
+      name,
+      in_game_name: name,
+      team_name: team,
+      primary_role: draft.role,
+      current_price: draft.price,
+    };
 
-    setDraft({
-      id: 0,
-      name: '',
-      team: '',
-      role: 'Carry',
-      price: 0,
-      fantasyPoints: 0,
-    });
-    setShowForm(false);
+    try {
+      const res = await fetchWithAuth(
+        isEditing ? `/api/players/${draft.id}` : '/api/players',
+        {
+          method: isEditing ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      );
+      const data = (await res.json()) as {
+        player?: { id: number };
+        data?: Array<{ id: number }>;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || 'Unable to save player');
+
+      const savedId = data.player?.id ?? data.data?.[0]?.id;
+      const savedPlayer = { ...draft, id: savedId ?? draft.id };
+      setPlayers((current) => (
+        isEditing
+          ? current.map((player) => (player.id === draft.id ? savedPlayer : player))
+          : [savedPlayer, ...current]
+      ));
+      setDraft({
+        id: 0,
+        name: '',
+        team: '',
+        role: 'Carry',
+        price: 0,
+        fantasyPoints: 0,
+      });
+      setShowForm(false);
+      toast.success(isEditing ? 'Player Updated' : 'Player Added', `${name} has been saved.`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unable to save player';
+      setFormError(message);
+      toast.error('Save Failed', message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleEdit = (player: PlayerRecord) => {
     setDraft(player);
+    setFormError(null);
     setShowForm(true);
   };
 
-  const handleDelete = (id: number) => {
-    setPlayers((current) => current.filter((player) => player.id !== id));
+  const handleDelete = async (player: PlayerRecord) => {
+    if (!window.confirm(`Delete ${player.name}? This cannot be undone.`)) return;
+
+    try {
+      const res = await fetchWithAuth(`/api/players/${player.id}`, { method: 'DELETE' });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error || 'Unable to delete player');
+      setPlayers((current) => current.filter((currentPlayer) => currentPlayer.id !== player.id));
+      toast.success('Player Deleted', `${player.name} has been removed.`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unable to delete player';
+      toast.error('Delete Failed', message);
+    }
   };
 
   return (
@@ -121,6 +186,7 @@ export default function AdminPlayersPage() {
         </div>
         <button
           onClick={() => {
+            setFormError(null);
             setDraft({
               id: 0,
               name: '',
@@ -188,22 +254,20 @@ export default function AdminPlayersPage() {
             </Field>
             <Field label="Role">
               <select value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })} className="w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-white outline-none focus:border-amber-500">
-                <option>Carry</option>
-                <option>Mid</option>
-                <option>Offlane</option>
-                <option>Support</option>
+                {ADMIN_PLAYER_ROLES.map((role) => <option key={role}>{role}</option>)}
               </select>
             </Field>
             <Field label="Price">
               <input type="number" value={draft.price} onChange={(event) => setDraft({ ...draft, price: Number(event.target.value) })} className="w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-white outline-none focus:border-amber-500" />
             </Field>
             <Field label="Fantasy Points">
-              <input type="number" value={draft.fantasyPoints} onChange={(event) => setDraft({ ...draft, fantasyPoints: Number(event.target.value) })} className="w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-white outline-none focus:border-amber-500" />
+              <input type="number" value={draft.fantasyPoints} readOnly className="w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-400 outline-none" />
             </Field>
           </div>
+          {formError && <p role="alert" className="mt-4 text-sm text-red-400">{formError}</p>}
           <div className="mt-5 flex justify-end gap-3">
-            <button onClick={() => setShowForm(false)} className="rounded border border-gray-600 px-4 py-2 text-gray-300 hover:bg-gray-700">Cancel</button>
-            <button onClick={handleSave} className="rounded bg-amber-500 px-4 py-2 font-medium text-gray-950 hover:bg-amber-400">Save</button>
+            <button onClick={() => setShowForm(false)} disabled={saving} className="rounded border border-gray-600 px-4 py-2 text-gray-300 hover:bg-gray-700 disabled:opacity-60">Cancel</button>
+            <button onClick={() => void handleSave()} disabled={saving} className="rounded bg-amber-500 px-4 py-2 font-medium text-gray-950 hover:bg-amber-400 disabled:opacity-60">{saving ? 'Saving...' : 'Save'}</button>
           </div>
         </div>
       )}
@@ -239,7 +303,7 @@ export default function AdminPlayersPage() {
                     <button onClick={() => handleEdit(player)} className="rounded border border-gray-600 p-2 text-gray-300 hover:bg-gray-700">
                       <Pencil className="h-4 w-4" />
                     </button>
-                    <button onClick={() => handleDelete(player.id)} className="rounded border border-red-500/40 p-2 text-red-400 hover:bg-red-500/10">
+                    <button onClick={() => void handleDelete(player)} className="rounded border border-red-500/40 p-2 text-red-400 hover:bg-red-500/10">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>

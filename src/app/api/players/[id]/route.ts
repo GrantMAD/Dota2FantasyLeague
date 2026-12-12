@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getEquivalentProviderIds, getRelatedPlayerIds } from '@/lib/jobs/player-identity';
+import { createErrorResponse, verifyAdminAuth } from '@/lib/auth-utils';
 import { withApiTelemetry } from '@/lib/api-telemetry';
+import { ADMIN_PLAYER_ROLES, resolveAdminPlayerTeamId } from '@/lib/admin-player-mutations';
 
 
 interface RouteContext {
@@ -221,3 +223,138 @@ async function getHandler(request: NextRequest, context: RouteContext) {
 }
 
 export const GET = withApiTelemetry('GET', '/api/players/:id', getHandler);
+
+async function putHandler(request: NextRequest, context: RouteContext) {
+  try {
+    await verifyAdminAuth(request);
+    const params = await context.params;
+    const playerId = Number.parseInt(params.id, 10);
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+      return NextResponse.json({ error: 'Invalid player ID.' }, { status: 400 });
+    }
+
+    const body: unknown = await request.json();
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid player fields.' }, { status: 400 });
+    }
+
+    const allowedFields = new Set([
+      'name',
+      'in_game_name',
+      'team_id',
+      'team_name',
+      'primary_role',
+      'current_price',
+    ]);
+    const mutation = body as Record<string, unknown>;
+    if (Object.keys(mutation).some((field) => !allowedFields.has(field))) {
+      return NextResponse.json({ error: 'Invalid player fields.' }, { status: 400 });
+    }
+
+    const payload: Record<string, unknown> = {};
+    for (const field of ['name', 'in_game_name', 'primary_role'] as const) {
+      if (typeof mutation[field] === 'string') {
+        payload[field] = mutation[field].trim();
+      }
+    }
+    if (
+      (typeof mutation.name === 'string' && !mutation.name.trim())
+      || (typeof mutation.in_game_name === 'string' && !mutation.in_game_name.trim())
+    ) {
+      return NextResponse.json({ error: 'Player name is required.' }, { status: 400 });
+    }
+    if (
+      typeof mutation.primary_role === 'string'
+      && !ADMIN_PLAYER_ROLES.includes(mutation.primary_role as (typeof ADMIN_PLAYER_ROLES)[number])
+    ) {
+      return NextResponse.json({ error: 'Invalid player role.' }, { status: 400 });
+    }
+    if (typeof mutation.team_id === 'number' && Number.isInteger(mutation.team_id)) {
+      payload.team_id = mutation.team_id;
+    } else if (mutation.team_id === null) {
+      payload.team_id = null;
+    }
+    if (typeof mutation.current_price === 'number' && Number.isFinite(mutation.current_price)) {
+      payload.current_price = mutation.current_price;
+    }
+    if (
+      typeof mutation.current_price === 'number'
+      && (!Number.isFinite(mutation.current_price) || mutation.current_price < 0)
+    ) {
+      return NextResponse.json({ error: 'Player price must be zero or greater.' }, { status: 400 });
+    }
+
+    const supabase = getSupabaseServerClient();
+    if (typeof mutation.team_name === 'string') {
+      try {
+        payload.team_id = await resolveAdminPlayerTeamId(supabase, mutation.team_name);
+      } catch (error: unknown) {
+        return NextResponse.json(
+          { error: error instanceof Error ? error.message : 'Unable to resolve team.' },
+          { status: 400 },
+        );
+      }
+    }
+
+    if (Object.keys(payload).length === 0) {
+      return NextResponse.json({ error: 'No valid player fields provided.' }, { status: 400 });
+    }
+
+    const { data, error } = await supabase
+      .from('professional_players')
+      .update(payload)
+      .eq('id', playerId)
+      .select('id, name, in_game_name, team_id, primary_role, current_price')
+      .maybeSingle();
+
+    if (error) {
+      return NextResponse.json(
+        { error: 'Failed to update player.', details: error.message },
+        { status: 500 },
+      );
+    }
+    if (!data) {
+      return NextResponse.json({ error: 'Player not found.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ player: data });
+  } catch (error: unknown) {
+    return createErrorResponse(error as Error);
+  }
+}
+
+async function deleteHandler(request: NextRequest, context: RouteContext) {
+  try {
+    await verifyAdminAuth(request);
+    const params = await context.params;
+    const playerId = Number.parseInt(params.id, 10);
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+      return NextResponse.json({ error: 'Invalid player ID.' }, { status: 400 });
+    }
+
+    const supabase = getSupabaseServerClient();
+    const { data, error } = await supabase
+      .from('professional_players')
+      .delete()
+      .eq('id', playerId)
+      .select('id')
+      .maybeSingle();
+
+    if (error) {
+      return NextResponse.json(
+        { error: 'Failed to delete player.', details: error.message },
+        { status: 500 },
+      );
+    }
+    if (!data) {
+      return NextResponse.json({ error: 'Player not found.' }, { status: 404 });
+    }
+
+    return NextResponse.json({ deleted: true });
+  } catch (error: unknown) {
+    return createErrorResponse(error as Error);
+  }
+}
+
+export const PUT = withApiTelemetry('PUT', '/api/players/:id', putHandler);
+export const DELETE = withApiTelemetry('DELETE', '/api/players/:id', deleteHandler);
