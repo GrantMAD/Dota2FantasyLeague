@@ -679,12 +679,12 @@ function LeaguesPageContent() {
                     <table className="min-w-[35rem] w-full text-left text-sm">
                       <thead className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs uppercase text-[var(--text-primary)] font-semibold">
                         <tr>
-                          <th className="px-4 py-3 text-white">Rank</th>
-                          <th className="px-4 py-3 text-white">Manager</th>
-                          {selectedLeague.type === 'h2h' && <th className="px-4 py-3 text-center text-white">W-L-D</th>}
-                          {selectedLeague.type === 'h2h' && <th className="px-4 py-3 text-right text-white">League Pts</th>}
-                          <th className="px-4 py-3 text-right text-white">GW Pts</th>
-                          <th className="px-4 py-3 text-right text-white">{selectedLeague.type === 'h2h' ? 'Fantasy Total' : 'Total'}</th>
+                          <th className="px-4 py-3 text-[var(--text-primary)]">Rank</th>
+                          <th className="px-4 py-3 text-[var(--text-primary)]">Manager</th>
+                          {selectedLeague.type === 'h2h' && <th className="px-4 py-3 text-center text-[var(--text-primary)]">W-L-D</th>}
+                          {selectedLeague.type === 'h2h' && <th className="px-4 py-3 text-right text-[var(--text-primary)]">League Pts</th>}
+                          <th className="px-4 py-3 text-right text-[var(--text-primary)]">GW Pts</th>
+                          <th className="px-4 py-3 text-right text-[var(--text-primary)]">{selectedLeague.type === 'h2h' ? 'Fantasy Total' : 'Total'}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
@@ -710,7 +710,7 @@ function LeaguesPageContent() {
                                     #{rank}
                                   </span>
                                 </td>
-                                <td className="px-4 py-3 font-semibold text-white group-hover:text-amber-400 transition-colors">{p.manager}</td>
+                                <td className="px-4 py-3 font-semibold text-[var(--text-primary)] group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors">{p.manager}</td>
                                 {selectedLeague.type === 'h2h' && (
                                   <td className="px-4 py-3 text-center font-mono text-xs text-[var(--text-secondary)]">{p.wins}W-{p.losses}L-{p.draws}D</td>
                                 )}
@@ -718,7 +718,7 @@ function LeaguesPageContent() {
                                   <td className="px-4 py-3 text-right font-mono font-bold text-violet-300">{p.leaguePoints ?? 0}</td>
                                 )}
                                 <td className="px-4 py-3 text-right font-mono text-xs text-[var(--text-secondary)]">{p.gwPoints ?? 0}</td>
-                                <td className="px-4 py-3 text-right font-mono font-bold text-white">{p.points} pts</td>
+                                <td className="px-4 py-3 text-right font-mono font-bold text-[var(--text-primary)]">{p.points} pts</td>
                               </tr>
                             );
                           })}
@@ -812,7 +812,7 @@ function LeaguesPageContent() {
               {/* H2H Fixtures in detail modal */}
               {selectedLeague.type === 'h2h' && (
                 <div className="mb-4">
-                  <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-white">
+                  <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
                     <Swords className="h-4 w-4 text-sky-400" /> Matchups &amp; Fixtures
                   </h3>
                   {(!selectedLeague.fixtures || selectedLeague.fixtures.length === 0) ? (
@@ -903,7 +903,7 @@ function LeaguesPageContent() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-2xl font-bold text-white">{selectedUser.manager}</h2>
+                    <h2 className="text-2xl font-bold text-[var(--text-primary)]">{selectedUser.manager}</h2>
                     {selectedUser.rank && (
                       <span className="rounded-full border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-400">
                         Rank #{selectedUser.rank}
@@ -935,7 +935,7 @@ function LeaguesPageContent() {
                 </div>
                 <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 text-center">
                   <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Rank</div>
-                  <div className="mt-1 font-mono text-2xl font-bold text-white">#{selectedUser.rank ?? '—'}</div>
+                  <div className="mt-1 font-mono text-2xl font-bold text-[var(--text-primary)]">#{selectedUser.rank ?? '—'}</div>
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-3">

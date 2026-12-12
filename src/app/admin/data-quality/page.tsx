@@ -517,7 +517,7 @@ export default function DataQualityPage() {
             <div className="h-10 w-24 animate-pulse rounded-lg bg-gray-700/50" />
           </div>
         </div>
-        <section className="rounded-xl border border-gray-700/80 bg-gray-850 p-6">
+        <section className="rounded-xl border border-gray-700/80 bg-[var(--surface-raised)] p-6">
           <div className="mb-6 h-6 w-48 animate-pulse rounded bg-gray-700/60" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-5">
             {Array.from({ length: 5 }).map((_, index) => (
@@ -618,7 +618,7 @@ export default function DataQualityPage() {
 
       {/* Quality Metrics */}
       {metrics && (
-        <div className="rounded-xl border border-gray-700/80 bg-gray-850 p-6 shadow-sm">
+        <div className="rounded-xl border border-gray-700/80 bg-[var(--surface-raised)] p-6 shadow-sm">
           <h2 className="mb-6 text-lg font-semibold text-white">Overall Quality Metrics</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-5">
             <QualityMetricBadge

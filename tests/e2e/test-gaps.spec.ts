@@ -1012,6 +1012,13 @@ test.describe('admin UI', () => {
   test('admin issue reports filters and updates a report status', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page, { role: 'admin' });
+    await page.route('**/api/user/theme', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ theme: 'light' }),
+      });
+    });
     let currentStatus = 'new';
     const requestedStatuses: string[] = [];
     let patchBody: { report_id?: number; status?: string; resolution_note?: string } | null = null;
@@ -1070,6 +1077,14 @@ test.describe('admin UI', () => {
     await page.goto('/admin/issue-reports');
     await expect(page.getByRole('heading', { name: 'Issue reports' })).toBeVisible();
     await expect(page.getByText('Dashboard layout issue')).toBeVisible();
+    const titleColor = await page.getByText('Dashboard layout issue').evaluate(
+      (element) => getComputedStyle(element).color,
+    );
+    const severityColor = await page.getByText('Medium impact').evaluate(
+      (element) => getComputedStyle(element).color,
+    );
+    expect(titleColor).not.toBe('rgb(255, 255, 255)');
+    expect(severityColor).not.toBe('rgb(255, 255, 255)');
     await page.getByLabel('Status').first().selectOption('new');
     await expect.poll(() => requestedStatuses).toContain('new');
 

@@ -1345,6 +1345,68 @@ body {
 
 /* ─── Admin Console Light Mode ─────────────────────────────────────────────── */
 
+/* Keep semantic accent text readable on light admin surfaces. */
+[data-theme='light'] .admin-console .text-cyan-200,
+[data-theme='light'] .admin-console .text-cyan-300,
+[data-theme='light'] .admin-console .text-cyan-400 {
+  color: #0e7490 !important;
+}
+
+[data-theme='light'] .admin-console .text-sky-200,
+[data-theme='light'] .admin-console .text-sky-300,
+[data-theme='light'] .admin-console .text-sky-400 {
+  color: #075985 !important;
+}
+
+[data-theme='light'] .admin-console .text-teal-200,
+[data-theme='light'] .admin-console .text-teal-300,
+[data-theme='light'] .admin-console .text-teal-400 {
+  color: #0f766e !important;
+}
+
+[data-theme='light'] .admin-console .text-emerald-200,
+[data-theme='light'] .admin-console .text-emerald-300,
+[data-theme='light'] .admin-console .text-emerald-400 {
+  color: #065f46 !important;
+}
+
+[data-theme='light'] .admin-console .text-amber-200,
+[data-theme='light'] .admin-console .text-amber-300,
+[data-theme='light'] .admin-console .text-amber-400,
+[data-theme='light'] .admin-console .text-yellow-400 {
+  color: #92400e !important;
+}
+
+[data-theme='light'] .admin-console .text-orange-200,
+[data-theme='light'] .admin-console .text-orange-300,
+[data-theme='light'] .admin-console .text-orange-400 {
+  color: #9a3412 !important;
+}
+
+[data-theme='light'] .admin-console .text-rose-200,
+[data-theme='light'] .admin-console .text-rose-300,
+[data-theme='light'] .admin-console .text-rose-400,
+[data-theme='light'] .admin-console .text-red-200,
+[data-theme='light'] .admin-console .text-red-300,
+[data-theme='light'] .admin-console .text-red-400 {
+  color: #9f1239 !important;
+}
+
+[data-theme='light'] .admin-console .text-violet-200,
+[data-theme='light'] .admin-console .text-violet-300,
+[data-theme='light'] .admin-console .text-violet-400 {
+  color: #5b21b6 !important;
+}
+
+[data-theme='light'] .admin-console .text-slate-200,
+[data-theme='light'] .admin-console .text-slate-300 {
+  color: var(--text-secondary) !important;
+}
+
+[data-theme='light'] .admin-console .text-slate-400 {
+  color: var(--text-muted) !important;
+}
+
 /* Outer shell & main content area */
 [data-theme='light'] .flex.h-screen.bg-gray-900,
 [data-theme='light'] .min-h-screen.bg-gray-900 {

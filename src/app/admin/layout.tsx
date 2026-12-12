@@ -12,7 +12,7 @@ export const metadata = {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <ToastProvider>
-      <div className="flex h-screen bg-slate-100 dark:bg-gray-900">
+      <div className="admin-console flex h-screen bg-slate-100 dark:bg-gray-900">
         {/* Sidebar */}
         <AdminSidebar />
 
