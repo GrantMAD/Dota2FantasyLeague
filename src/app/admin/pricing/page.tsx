@@ -241,8 +241,10 @@ export default function AdminPricingPage() {
           <div className="flex gap-2 flex-wrap px-5 py-3 border-b border-gray-200 dark:border-gray-700">
             {ROLES.map((r) => (
               <button
+                type="button"
                 key={r}
                 onClick={() => handleRoleFilter(r)}
+                aria-pressed={roleFilter === r}
                 className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
                   roleFilter === r
                     ? 'bg-amber-500/20 border-amber-500/50 text-amber-600 dark:text-amber-400'
@@ -335,8 +337,10 @@ export default function AdminPricingPage() {
             </span>
             <div className="flex items-center gap-1">
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
                 disabled={currentPage === 0}
+                aria-label="Previous pricing results page"
                 className="p-1.5 rounded text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -345,8 +349,10 @@ export default function AdminPricingPage() {
                 {currentPage + 1} / {totalPages}
               </span>
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                 disabled={currentPage >= totalPages - 1}
+                aria-label="Next pricing results page"
                 className="p-1.5 rounded text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition"
               >
                 <ChevronRight className="h-4 w-4" />

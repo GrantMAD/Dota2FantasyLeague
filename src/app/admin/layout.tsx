@@ -27,9 +27,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 </div>
                 <div className="flex items-center gap-4">
                   <ThemeToggle />
-                  <span className="hidden text-sm text-slate-500 dark:text-gray-400 sm:inline">
+                  <time
+                    dateTime={new Date().toISOString()}
+                    aria-label="Admin page server-rendered timestamp"
+                    className="hidden text-sm text-slate-500 dark:text-gray-400 sm:inline"
+                  >
                     {new Date().toLocaleString()}
-                  </span>
+                  </time>
                 </div>
               </div>
             </div>

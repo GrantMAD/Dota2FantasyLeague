@@ -420,12 +420,17 @@ function AnalyticsDashboardContent() {
                   <span className="mt-3 inline-block text-xs font-semibold text-[var(--text-muted)] transition group-hover:text-[var(--text-primary)]">View details →</span>
                 </Link>
               ))}
-              <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-md">
+              <Link
+                href="/transfers"
+                className="group relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-md transition hover:-translate-y-0.5 hover:shadow-xl"
+                style={{ boxShadow: '0 10px 28px color-mix(in srgb, #f59e0b 9%, transparent)' }}
+              >
                 <span className="absolute inset-x-0 top-0 h-1 bg-amber-500" />
                 <p className="text-xs uppercase tracking-[0.22em] text-[var(--text-muted)]">Free Transfers</p>
                 <AnalyticsKpiValue value={data.user.freeTransfers} />
                 <p className="mt-2 text-xs text-[var(--text-secondary)]">Remaining this week</p>
-              </div>
+                <span className="mt-3 inline-block text-xs font-semibold text-[var(--text-muted)] transition group-hover:text-[var(--text-primary)]">Manage transfers →</span>
+              </Link>
             </div>
 
             <div className="mb-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">

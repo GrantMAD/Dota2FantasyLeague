@@ -284,6 +284,60 @@ test.describe('uncovered shared UI', () => {
     await expect(page.getByRole('heading', { name: 'Report an issue' })).toBeVisible();
   });
 
+  test('validates issue screenshot files and allows selecting the same file again', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.route('**/api/user/profile', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          profile: {
+            id: e2eManager.id,
+            username: 'e2e-manager',
+            email: e2eManager.email,
+            display_name: 'E2E Manager',
+            avatar_url: null,
+            bio: null,
+            country_code: 'US',
+            timezone: 'America/New_York',
+            email_notifications: true,
+            push_notifications: true,
+          },
+        }),
+      });
+    });
+    await page.route('**/api/issue-reports*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ reports: [], history: [] }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/report-issue');
+
+    const screenshotInput = page.locator('#issue-screenshot');
+    await screenshotInput.setInputFiles({
+      name: 'unsupported.gif',
+      mimeType: 'image/gif',
+      buffer: Buffer.from('unsupported image'),
+    });
+    await expect(page.getByRole('alert').filter({ hasText: 'Choose a JPEG, PNG, or WebP image.' })).toBeVisible();
+    await expect(screenshotInput).toHaveValue('');
+
+    const validScreenshot = {
+      name: 'screenshot.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('test image'),
+    };
+    await screenshotInput.setInputFiles(validScreenshot);
+    await expect(page.getByText('screenshot.png')).toBeVisible();
+    await page.getByRole('button', { name: 'Remove screenshot' }).click();
+    await screenshotInput.setInputFiles(validScreenshot);
+    await expect(page.getByText('screenshot.png')).toBeVisible();
+  });
+
   test('opens the command palette, searches, and navigates to a player', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
@@ -1009,12 +1063,12 @@ test.describe('uncovered fantasy workflows', () => {
     await expect(newMidRow).toContainText('Form 15');
     await expect(newMidRow).toContainText('Own 12.3%');
     await expect(newMidRow).toContainText('Last GW 8');
-    const selectButton = newMidRow.getByTitle('Select to buy');
+    const selectButton = newMidRow.getByRole('button', { name: 'Select New Mid' });
     const selectButtonBox = await selectButton.boundingBox();
     expect(selectButtonBox?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(selectButtonBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     await selectButton.click();
-    await page.getByRole('row').filter({ hasText: 'Carry One' }).getByTitle('In your squad').click();
+    await page.getByRole('row').filter({ hasText: 'Carry One' }).getByRole('button', { name: 'Remove Carry One from squad' }).click();
     const mobileActions = page.getByRole('region', { name: 'Mobile transfer actions' });
     await expect(mobileActions).toBeVisible();
     await expect(mobileActions.getByRole('button', { name: 'Role mismatch' })).toBeDisabled();
@@ -1068,7 +1122,7 @@ test.describe('uncovered fantasy workflows', () => {
 
     await page.goto('/transfers');
     const newCarryRow = page.getByRole('row').filter({ hasText: 'New Carry' });
-    await newCarryRow.getByTitle('Click to select').click();
+    await newCarryRow.getByRole('button', { name: 'Select New Carry' }).click();
     const mobileActions = page.getByRole('region', { name: 'Mobile transfer actions' });
     await expect(mobileActions).toBeVisible();
     await mobileActions.getByRole('button', { name: 'Add 1 player' }).click();
@@ -1251,7 +1305,7 @@ test.describe('uncovered fantasy workflows', () => {
     await profileCard.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/settings\?section=profile$/);
-    await expect(page.getByLabel('Display name')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Display name' })).toBeVisible();
   });
 
   test('Profile and Settings share regional readiness and account navigation', async ({ page }) => {

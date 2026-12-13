@@ -592,6 +592,7 @@ function NotificationsPageContent() {
             <button
               key={category.key}
               type="button"
+              aria-pressed={isActive}
               onClick={() => {
                 const cached = categoryCache.current.get(category.key);
                 setNotifications(cached?.notifications ?? []);

@@ -339,10 +339,13 @@ export function TransferMarketTable({
                             <button
                               type="button"
                               onClick={(e) => onPlayerAction(player.id, player, e)}
+                              disabled={!isOwned && isBuilding && spotsRemaining <= 0}
                               aria-label={
                                 isOwned
                                   ? `Remove ${player.in_game_name || player.name} from squad`
-                                  : `Select ${player.in_game_name || player.name}`
+                                  : isBuilding && spotsRemaining <= 0
+                                    ? `Select ${player.in_game_name || player.name}; squad is full`
+                                    : `Select ${player.in_game_name || player.name}`
                               }
                               className={`transfer-action-button inline-flex min-h-11 min-w-11 items-center justify-center p-2 rounded-lg font-medium text-xs transition-all shadow-sm xl:min-h-8 xl:min-w-8 ${
                                 isOwned
@@ -362,7 +365,7 @@ export function TransferMarketTable({
                               title={
                                 isOwned ? 'In your squad' :
                                 isSelected ? 'Click to deselect' :
-                                isBuilding && spotsRemaining <= 0 ? 'Squad full' :
+                                isBuilding && spotsRemaining <= 0 ? undefined :
                                 isBuilding ? 'Click to select' : 'Select to buy'
                               }
                             >
@@ -374,6 +377,11 @@ export function TransferMarketTable({
                                 <Plus className="w-4 h-4" />
                               )}
                             </button>
+                            {!isOwned && isBuilding && spotsRemaining <= 0 && (
+                              <span className="mt-1 block text-[10px] font-medium text-[var(--text-muted)]">
+                                Squad full
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );

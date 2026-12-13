@@ -373,8 +373,12 @@ export default function AdminScoringPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex space-x-1 border-b border-slate-700">
+      <div className="flex space-x-1 border-b border-slate-700" role="tablist" aria-label="Scoring management sections">
         <button
+          type="button"
+          id="scoring-tab-rules"
+          role="tab"
+          aria-selected={activeTab === 'rules'}
           onClick={() => setActiveTab('rules')}
           className={`px-4 py-2 text-sm font-medium ${
             activeTab === 'rules' ? 'bg-slate-800 text-white border-b-2 border-blue-500' : 'text-slate-400 hover:text-slate-300 hover:bg-slate-800/50'
@@ -383,6 +387,10 @@ export default function AdminScoringPage() {
           Rule Versions
         </button>
         <button
+          type="button"
+          id="scoring-tab-balance"
+          role="tab"
+          aria-selected={activeTab === 'balance'}
           onClick={() => { setActiveTab('balance'); if (!balanceReport) fetchBalanceReport(); }}
           className={`px-4 py-2 text-sm font-medium ${
             activeTab === 'balance' ? 'bg-slate-800 text-white border-b-2 border-blue-500' : 'text-slate-400 hover:text-slate-300 hover:bg-slate-800/50'
@@ -391,6 +399,10 @@ export default function AdminScoringPage() {
           Balance Analytics
         </button>
         <button
+          type="button"
+          id="scoring-tab-historical"
+          role="tab"
+          aria-selected={activeTab === 'historical'}
           onClick={() => setActiveTab('historical')}
           className={`px-4 py-2 text-sm font-medium ${
             activeTab === 'historical' ? 'bg-slate-800 text-white border-b-2 border-blue-500' : 'text-slate-400 hover:text-slate-300 hover:bg-slate-800/50'
@@ -399,6 +411,10 @@ export default function AdminScoringPage() {
           Historical Simulation
         </button>
         <button
+          type="button"
+          id="scoring-tab-simulator"
+          role="tab"
+          aria-selected={activeTab === 'simulator'}
           onClick={() => setActiveTab('simulator')}
           className={`px-4 py-2 text-sm font-medium ${
             activeTab === 'simulator' ? 'bg-slate-800 text-white border-b-2 border-blue-500' : 'text-slate-400 hover:text-slate-300 hover:bg-slate-800/50'

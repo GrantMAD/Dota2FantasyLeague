@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Bug, CheckCircle2, ImagePlus, Loader2, Send, X } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useToast } from '@/components/Toast';
+import { getIssueScreenshotError } from './issue-screenshot';
 
 type ReportStatus = 'new' | 'under_review' | 'in_progress' | 'resolved' | 'closed';
 type ReportCategory = 'bug' | 'error' | 'ui' | 'feature_request' | 'performance';
@@ -72,6 +73,7 @@ export default function ReportIssuePage() {
   const [description, setDescription] = useState('');
   const [screenshot, setScreenshot] = useState<File | null>(null);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
+  const [screenshotError, setScreenshotError] = useState<string | null>(null);
 
   const highlightedReportId = Number(searchParams.get('report'));
   const groupedHistory = useMemo(() => {
@@ -136,6 +138,7 @@ export default function ReportIssuePage() {
       setDescription('');
       setScreenshot(null);
       setScreenshotPreview(null);
+      setScreenshotError(null);
       toast.success('Report submitted', 'You can track its status below.');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to submit your report.';
@@ -192,16 +195,25 @@ export default function ReportIssuePage() {
             <ImagePlus className="h-4 w-4 text-cyan-500" /> Add screenshot (optional)
           </label>
           <input id="issue-screenshot" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => {
-            const file = event.target.files?.[0] ?? null;
+            const input = event.currentTarget;
+            const file = input.files?.[0] ?? null;
+            input.value = '';
+            if (!file) return;
+
+            const validationError = getIssueScreenshotError(file);
+            setScreenshotError(validationError);
+            if (validationError) return;
+
             setScreenshot(file);
-            setScreenshotPreview(file ? URL.createObjectURL(file) : null);
+            setScreenshotPreview(URL.createObjectURL(file));
           }} />
           <p className="text-xs text-[var(--text-muted)]">JPEG, PNG, or WebP; maximum 5 MB. Screenshots are stored privately.</p>
+          {screenshotError && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{screenshotError}</p>}
           {screenshot && (
             <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] p-3">
               {screenshotPreview && <Image src={screenshotPreview} alt="Screenshot preview" width={96} height={64} unoptimized className="h-16 w-24 rounded-lg object-cover" />}
               <span className="min-w-0 flex-1 truncate text-sm text-[var(--text-secondary)]">{screenshot.name}</span>
-              <button type="button" onClick={() => { setScreenshot(null); setScreenshotPreview(null); }} aria-label="Remove screenshot" className="rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-raised)]"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => { setScreenshot(null); setScreenshotPreview(null); setScreenshotError(null); }} aria-label="Remove screenshot" className="rounded-lg p-2 text-[var(--text-muted)] hover:bg-[var(--surface-raised)]"><X className="h-4 w-4" /></button>
             </div>
           )}
         </div>

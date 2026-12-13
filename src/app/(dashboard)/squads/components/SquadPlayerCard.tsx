@@ -118,6 +118,11 @@ export function SquadPlayerCard({
           }
         }}
         aria-label={`View ${player.in_game_name || player.name} details`}
+        aria-describedby={
+          player.availability_status && player.availability_status !== 'available'
+            ? `squad-player-availability-${player.id}`
+            : undefined
+        }
         className="group flex cursor-pointer items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2.5 transition hover:border-teal-500/50 hover:bg-[var(--surface-muted)] focus:outline-none focus:ring-2 focus:ring-teal-400"
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -158,7 +163,6 @@ export function SquadPlayerCard({
               {player.availability_status && player.availability_status !== 'available' && (
                 <span
                   className="rounded border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.2 text-[9px] font-bold text-rose-600 dark:text-rose-300 uppercase"
-                  title={player.availability_reason || 'Unavailable for active matches'}
                 >
                   {player.availability_status}
                 </span>
@@ -167,6 +171,14 @@ export function SquadPlayerCard({
             <p className="text-[11px] text-[var(--text-secondary)] truncate">
               {player.professional_teams?.slug?.toUpperCase() || player.professional_teams?.name || 'Free Agent'}
             </p>
+            {player.availability_status && player.availability_status !== 'available' && (
+              <p
+                id={`squad-player-availability-${player.id}`}
+                className="break-words text-[10px] text-rose-700 dark:text-rose-300"
+              >
+                {player.availability_reason || 'Unavailable for active matches'}
+              </p>
+            )}
           </div>
         </div>
 
@@ -199,6 +211,11 @@ export function SquadPlayerCard({
         }
       }}
       aria-label={`View ${player.in_game_name || player.name} details`}
+      aria-describedby={
+        player.availability_status && player.availability_status !== 'available'
+          ? `squad-player-availability-${player.id}`
+          : undefined
+      }
       className="group relative flex min-h-24 flex-1 cursor-pointer items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/60 hover:bg-[var(--surface-muted)] focus:outline-none focus:ring-2 focus:ring-teal-400"
     >
       <div className="flex items-center gap-4 min-w-0">
@@ -249,14 +266,10 @@ export function SquadPlayerCard({
             {player.availability_status && player.availability_status !== 'available' && (
               <span
                 className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-600 dark:text-rose-300"
-                title={
-                  player.availability_reason ||
-                  'Player has no active pro team or upcoming gameweek matches. Swap or bench to avoid 0 points.'
-                }
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
                 <span className="capitalize">{player.availability_status}</span>
-                <span className="text-[10px] text-rose-500/80 font-normal">
+                <span id={`squad-player-availability-${player.id}`} className="text-[10px] text-rose-700 dark:text-rose-300 font-normal">
                   ({player.availability_reason ? player.availability_reason : 'No Team / 0 pts risk'})
                 </span>
               </span>

@@ -16,7 +16,7 @@ const TRUST_POINTS = [
   { text: 'Free forever — no subscription' },
   { text: 'Live DPC & tournament data' },
   { text: 'Compete in global leagues' },
-  { text: '4 600+ professional players' },
+  { text: '4,600+ professional players' },
 ];
 
 const MINI_PLAYERS = [

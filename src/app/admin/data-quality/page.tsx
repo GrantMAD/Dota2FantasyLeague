@@ -622,6 +622,7 @@ export default function DataQualityPage() {
           </div>
           <button
             onClick={() => setFeedback(null)}
+            aria-label="Dismiss status message"
             className="text-gray-400 hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -692,7 +693,9 @@ export default function DataQualityPage() {
               ).map((s) => (
                 <button
                   key={s.id}
+                  type="button"
                   onClick={() => setStatusFilter(s.id)}
+                  aria-pressed={statusFilter === s.id}
                   className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
                     statusFilter === s.id
                       ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
@@ -709,7 +712,9 @@ export default function DataQualityPage() {
               {(['all', 'player', 'team', 'match', 'tournament'] as const).map((e) => (
                 <button
                   key={e}
+                  type="button"
                   onClick={() => setEntityFilter(e)}
+                  aria-pressed={entityFilter === e}
                   className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
                     entityFilter === e
                       ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'

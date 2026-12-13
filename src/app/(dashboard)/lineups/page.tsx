@@ -1125,7 +1125,7 @@ export default function LineupsPage() {
                         selected?.professional_players
                         && !isPlayerRoleCompatibleWithSlot(selected.professional_players.primary_role, slot),
                       );
-                      const displayRole = slot === 'support' ? 'Support (Pos 4)' : slot === 'hard_support' ? 'Hard Support (Pos 5)' : slot.replace('_', ' ');
+                      const displayRole = slot === 'support' ? 'Support (Pos 4)' : slot === 'hard_support' ? 'Hard Support (Pos 5)' : slot.charAt(0).toUpperCase() + slot.slice(1);
                       return (
                         <div
                           key={slot}

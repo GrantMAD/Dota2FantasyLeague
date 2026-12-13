@@ -448,6 +448,7 @@ function SettingsContent() {
         {/* Sleek Vertical Tab Navigation */}
         <nav
           className="flex h-fit min-w-0 gap-2 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-sm lg:block lg:space-y-1.5 lg:overflow-visible"
+          role="tablist"
           aria-label="Settings sections"
         >
           {tabs.map((tab) => {
@@ -456,7 +457,11 @@ function SettingsContent() {
             return (
               <button
                 key={tab.key}
+                id={`settings-tab-${tab.key}`}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls="settings-tabpanel"
                 onClick={() => changeTab(tab.key)}
                 className={`group relative flex shrink-0 items-center gap-3.5 rounded-xl px-3.5 py-3 text-left transition-all duration-200 lg:w-full ${
                   isActive
@@ -491,7 +496,14 @@ function SettingsContent() {
         </nav>
 
         {/* Content Panel */}
-        <main className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 md:p-8 shadow-sm">
+        <main
+          className="min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 md:p-8 shadow-sm"
+        >
+          <div
+            id="settings-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`settings-tab-${activeTab}`}
+          >
           {loading ? (
             <div className="space-y-6 animate-pulse">
               <div className="space-y-2">
@@ -1102,6 +1114,7 @@ function SettingsContent() {
           )}
             </>
           )}
+          </div>
         </main>
       </div>
     </div>

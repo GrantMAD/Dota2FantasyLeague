@@ -324,7 +324,7 @@ export function TransferSquadPanel({
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Estimated bank after</p>
                   <p className={`mt-1 font-mono text-lg font-bold ${insufficientBank ? 'text-rose-700 dark:text-rose-300' : 'text-[var(--text-primary)]'}`}>
-                    {selectedTransferBudgetAfter !== null ? `${selectedTransferBudgetAfter.toFixed(1)}M` : '—'}
+                    {selectedTransferBudgetAfter !== null ? `$${selectedTransferBudgetAfter.toFixed(1)}M` : '—'}
                   </p>
                   <p className="text-[10px] leading-4 text-[var(--text-muted)]">
                     Uses the current market sell value for the outgoing player and incoming market price; the server confirms the final balance.

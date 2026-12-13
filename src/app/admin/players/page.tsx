@@ -229,6 +229,7 @@ export default function AdminPlayersPage() {
             <button
               type="button"
               onClick={() => setRosteredOnly(!rosteredOnly)}
+              aria-pressed={rosteredOnly}
               className={`flex items-center gap-2 rounded px-3 py-2 text-sm font-semibold border transition ${
                 rosteredOnly
                   ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
@@ -300,10 +301,10 @@ export default function AdminPlayersPage() {
                     <p className="text-lg font-semibold text-white">${Number(player.price).toFixed(2)}M</p>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => handleEdit(player)} className="rounded border border-gray-600 p-2 text-gray-300 hover:bg-gray-700">
+                    <button onClick={() => handleEdit(player)} aria-label={`Edit ${player.name}`} className="rounded border border-gray-600 p-2 text-gray-300 hover:bg-gray-700">
                       <Pencil className="h-4 w-4" />
                     </button>
-                    <button onClick={() => void handleDelete(player)} className="rounded border border-red-500/40 p-2 text-red-400 hover:bg-red-500/10">
+                    <button onClick={() => void handleDelete(player)} aria-label={`Delete ${player.name}`} className="rounded border border-red-500/40 p-2 text-red-400 hover:bg-red-500/10">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>

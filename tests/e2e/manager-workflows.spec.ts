@@ -843,8 +843,8 @@ test.describe('manager fantasy workflows', () => {
 
     const newCarryRow = page.getByRole('row').filter({ hasText: 'New Carry' });
     const ownedCarryRow = page.getByRole('row').filter({ hasText: 'Carry One' });
-    await newCarryRow.getByTitle('Select to buy').click();
-    await ownedCarryRow.getByTitle('In your squad').click();
+    await newCarryRow.getByRole('button', { name: 'Select New Carry' }).click();
+    await ownedCarryRow.getByRole('button', { name: 'Remove Carry One from squad' }).click();
     const mobileActions = page.getByRole('region', { name: 'Mobile transfer actions' });
     await expect(mobileActions).toBeVisible();
     await expect(mobileActions.getByRole('button', { name: 'Confirm Transfer' })).toBeEnabled();

@@ -915,14 +915,14 @@ export default function SquadsPage() {
                     className="relative grid grid-cols-1 justify-items-center gap-3 sm:grid-cols-2 sm:px-16"
                   >
                     <PitchPlayerSlot
-                      roleTitle="Pos 4 · Support"
+                      roleTitle="Support (Pos 4)"
                       roleFilter="Support"
                       slotItem={pitchRoster.pos4}
                       onSelect={openPlayerDetails}
                       isLoading={loading}
                     />
                     <PitchPlayerSlot
-                      roleTitle="Pos 5 · Hard Sup."
+                      roleTitle="Hard Support (Pos 5)"
                       roleFilter="Hard Support"
                       slotItem={pitchRoster.pos5}
                       onSelect={openPlayerDetails}
@@ -1226,7 +1226,6 @@ export default function SquadsPage() {
                           </span>
                         </div>
                         <span
-                          title={player.availability_reason || undefined}
                           className="max-w-[55%] truncate rounded-full border px-2 py-1 text-[9px] font-semibold capitalize"
                           style={{
                             background: isUnavailable
@@ -1241,6 +1240,11 @@ export default function SquadsPage() {
                           {player.availability_status || 'Available'}
                         </span>
                       </div>
+                      {isUnavailable && (
+                        <p className="mt-1 break-words text-left text-[10px] leading-4 text-rose-700 dark:text-rose-300">
+                          {player.availability_reason || 'Unavailable for active matches'}
+                        </p>
+                      )}
                     </button>
                   );
                 })}
@@ -1454,11 +1458,14 @@ function PitchPlayerSlot({
   const { player, lineupEntry } = slotItem;
   const playerName = player.in_game_name || player.name;
   const initials = (playerName || 'P').substring(0, 2).toUpperCase();
+  const unavailable = Boolean(player.availability_status && player.availability_status !== 'available');
+  const availabilityReason = player.availability_reason || 'Unavailable for active matches';
 
   return (
     <button
       type="button"
       onClick={() => onSelect(player.id)}
+      aria-describedby={unavailable ? `pitch-player-availability-${player.id}` : undefined}
       className="group relative flex w-48 sm:w-56 items-center gap-3 rounded-2xl p-3 text-left shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-105 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-400"
       style={{
         background: 'var(--surface-raised)',
@@ -1534,6 +1541,14 @@ function PitchPlayerSlot({
         <span className="block truncate text-xs" style={{ color: 'var(--text-muted)' }}>
           {player.professional_teams?.name || 'Free Agent'}
         </span>
+        {unavailable && (
+          <span
+            id={`pitch-player-availability-${player.id}`}
+            className="block truncate text-[10px] text-rose-700 dark:text-rose-300"
+          >
+            {availabilityReason}
+          </span>
+        )}
       </div>
 
       <div className="text-right">
