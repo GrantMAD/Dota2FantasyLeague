@@ -236,8 +236,15 @@ export default function LineupsPage() {
   }, []);
 
   useEffect(() => {
+    const queryGameweekId = new URLSearchParams(window.location.search).get('gameweekId');
+    const parsedGameweekId = queryGameweekId === null ? null : Number(queryGameweekId);
+    const requestedGameweekId = parsedGameweekId !== null
+      && Number.isSafeInteger(parsedGameweekId)
+      && parsedGameweekId > 0
+      ? parsedGameweekId
+      : undefined;
     const timeoutId = window.setTimeout(() => {
-      void loadFantasyContext();
+      void loadFantasyContext(requestedGameweekId);
     }, 0);
     return () => window.clearTimeout(timeoutId);
   }, [loadFantasyContext]);

@@ -109,7 +109,7 @@ export function ActiveGameweekHero({ gameweek }: ActiveGameweekHeroProps) {
             <p className="mt-2 text-xs font-medium text-[var(--text-primary)]">View fixtures and results →</p>
           </Link>
           <Link
-            href="/lineups"
+            href={`/lineups?gameweekId=${gameweek.id}`}
             className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 transition hover:border-emerald-500/40"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Starting lineup</p>

@@ -269,6 +269,15 @@ export function TransferMarketTable({
                                 >
                                   {player.primary_role || 'Flexible'}
                                 </span>
+                                <div className="mt-1 flex flex-wrap gap-x-2 text-[10px] text-[var(--text-muted)] xl:hidden">
+                                  <span>Form {player.recent_points ?? '—'}</span>
+                                  <span>
+                                    Own {player.ownership_percentage != null
+                                      ? `${Number(player.ownership_percentage).toFixed(1)}%`
+                                      : '—'}
+                                  </span>
+                                  <span>Last GW {player.gameweek_points ?? '—'}</span>
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -335,7 +344,7 @@ export function TransferMarketTable({
                                   ? `Remove ${player.in_game_name || player.name} from squad`
                                   : `Select ${player.in_game_name || player.name}`
                               }
-                              className={`transfer-action-button inline-flex items-center justify-center p-2 rounded-lg font-medium text-xs transition-all shadow-sm ${
+                              className={`transfer-action-button inline-flex min-h-11 min-w-11 items-center justify-center p-2 rounded-lg font-medium text-xs transition-all shadow-sm xl:min-h-8 xl:min-w-8 ${
                                 isOwned
                                   ? selectedPlayerOut === player.id
                                     ? 'bg-red-600 text-white ring-2 ring-red-400'

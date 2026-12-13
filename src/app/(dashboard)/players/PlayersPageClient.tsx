@@ -846,8 +846,170 @@ export default function PlayersPageClient({
           </div>
         </div>
 
+        <div data-testid="players-mobile-list" className="divide-y divide-[var(--border)] md:hidden">
+          {(loading && displayedPlayers.length === 0) || !squadContextLoaded ? (
+            <div className="space-y-3 p-3" role="status" aria-label="Loading players">
+              {[1, 2, 3].map((item) => (
+                <div key={item} className="h-36 animate-pulse rounded-xl bg-[var(--surface-raised)]" />
+              ))}
+            </div>
+          ) : error ? (
+            <div role="alert" className="p-6 text-center">
+              <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">{error}</p>
+              <button
+                type="button"
+                onClick={() => setPage(1)}
+                className="mt-2 text-xs text-amber-600 underline dark:text-amber-400"
+              >
+                Try refreshing
+              </button>
+            </div>
+          ) : displayedPlayers.length === 0 ? (
+            <div className="p-6 text-center">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                {watchlistOnly && watchlistStatus === 'ready' && watchlistIds.length === 0
+                  ? 'Your watchlist is empty'
+                  : 'No players found matching your filters.'}
+              </p>
+              {watchlistOnly ? (
+                <button
+                  type="button"
+                  onClick={() => { setWatchlistOnly(false); setPage(1); }}
+                  className="mt-2 text-xs text-amber-600 underline dark:text-amber-400"
+                >
+                  Browse all players
+                </button>
+              ) : (activeFilterCount > 0 || search) ? (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="mt-2 text-xs text-amber-600 underline dark:text-amber-400"
+                >
+                  Clear all filters
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            displayedPlayers.map((player, index) => {
+              const isOwned = ownedPlayerIds.includes(player.id);
+              const playerName = player.in_game_name || player.name;
+              const classification = getOwnershipClassification(player.ownership_percentage);
+              return (
+                <article
+                  key={player.id}
+                  data-testid="players-mobile-card"
+                  data-tour={index === 0 ? 'players-table-row' : undefined}
+                  className={`p-4 ${isOwned ? 'border-l-3 border-l-emerald-500 bg-emerald-500/10' : ''}`}
+                >
+                  <div className="flex items-start gap-3">
+                    <Link href={`/players/${player.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-raised)]">
+                        {player.profile_image_url && !brokenPlayerAvatars.has(player.id) ? (
+                          <Image
+                            src={player.profile_image_url}
+                            alt=""
+                            width={44}
+                            height={44}
+                            unoptimized={!canOptimizeImage(player.profile_image_url)}
+                            className="h-full w-full object-cover"
+                            onError={() => handlePlayerAvatarError(player.id)}
+                          />
+                        ) : (
+                          <span aria-hidden="true" className="text-xs font-bold text-[var(--text-secondary)]">
+                            {playerName.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-[var(--text-primary)]">{playerName}</span>
+                        {player.in_game_name && player.name !== player.in_game_name && (
+                          <span className="block truncate text-xs text-[var(--text-muted)]">{player.name}</span>
+                        )}
+                        <span className="mt-1 block truncate text-xs text-[var(--text-secondary)]">
+                          {player.professional_teams?.name || 'Free Agent'}
+                        </span>
+                      </span>
+                    </Link>
+                    {compareMode && (
+                      <label className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-raised)]">
+                        <input
+                          type="checkbox"
+                          checked={comparePlayerIds.includes(player.id)}
+                          onChange={() => toggleComparePlayer(player.id)}
+                          aria-label={`${comparePlayerIds.includes(player.id) ? 'Remove' : 'Add'} ${playerName} ${comparePlayerIds.includes(player.id) ? 'from' : 'to'} player comparison`}
+                          className="h-5 w-5 cursor-pointer accent-cyan-600"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${getRoleBadgeClass(player.primary_role)}`}>
+                      {player.primary_role || 'Unassigned'}
+                    </span>
+                    <span
+                      aria-label={`Availability: ${player.availability_status || 'Available'}`}
+                      className="inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold capitalize"
+                      style={getAvailabilityBadgeStyle(player.availability_status)}
+                    >
+                      {player.availability_status || 'Available'}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] p-3">
+                    <div>
+                      <span className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Price</span>
+                      <span className="font-mono text-sm font-bold text-[var(--text-primary)]">{formatPrice(player.current_price)}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Ownership</span>
+                      <span className="font-mono text-sm font-bold text-[var(--text-primary)]">
+                        {player.ownership_percentage == null ? '—' : `${Number(player.ownership_percentage).toFixed(1)}%`}
+                      </span>
+                      {player.ownership_percentage != null && (
+                        <span className={`ml-1 rounded border px-1 py-0.5 text-[9px] font-bold uppercase ${classification.color} ${classification.bg} ${classification.border}`}>
+                          {classification.label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void toggleWatchlistPlayer(player.id)}
+                      disabled={watchlistBusyIds.has(player.id)}
+                      aria-label={`${watchlistIds.includes(player.id) ? 'Remove' : 'Add'} ${playerName} ${watchlistIds.includes(player.id) ? 'from' : 'to'} watchlist`}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-amber-500/35 bg-amber-500/10 text-amber-600 dark:text-amber-300 disabled:opacity-50"
+                    >
+                      {watchlistIds.includes(player.id)
+                        ? <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                        : <Bookmark className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                    {!isOwned && player.availability_status?.toLowerCase() === 'available' && (
+                      <Link
+                        href={`/transfers?playerId=${player.id}`}
+                        aria-label={`Start a transfer with ${playerName}`}
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    )}
+                    <Link
+                      href={`/players/${player.id}`}
+                      className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+                    >
+                      View profile
+                    </Link>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+
         {/* ── Data Table ────────────────────────────────────────────────────── */}
-        <div className="overflow-x-auto">
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[var(--surface-raised)] border-b border-[var(--border)] text-[var(--text-muted)] text-xs uppercase tracking-wider">
@@ -1208,7 +1370,7 @@ export default function PlayersPageClient({
 
         {/* ── Pagination ────────────────────────────────────────────────────── */}
         {!loading && totalPages > 1 && (
-          <div className="p-4 border-t border-[var(--border)] bg-[var(--surface-raised)]/60 flex items-center justify-between">
+          <div className="flex flex-col gap-3 border-t border-[var(--border)] bg-[var(--surface-raised)]/60 p-4 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs font-medium text-[var(--text-muted)]">
               Showing {(page - 1) * limit + 1}–{Math.min(page * limit, total)} of {total} players
             </span>

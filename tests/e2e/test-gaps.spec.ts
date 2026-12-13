@@ -43,6 +43,12 @@ async function installFallbacks(page: Page) {
   });
 }
 
+async function createDashboardSuccessToast(page: Page) {
+  await page.getByRole('button', { name: /Set Goals/ }).click();
+  await page.getByRole('button', { name: 'Save Goals' }).click();
+  await expect(page.getByText('Season goals updated successfully', { exact: true })).toBeVisible();
+}
+
 test.describe('uncovered shared UI', () => {
   test('landing header stays on one line at phone widths', async ({ page }) => {
     await page.goto('/');
@@ -85,6 +91,59 @@ test.describe('uncovered shared UI', () => {
 
     await page.setViewportSize({ width: 768, height: 900 });
     await expect(hero).toHaveClass(/sm:justify-center/);
+  });
+
+  test('banner theme picker remains within a narrow viewport', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.route('**/api/user/profile', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            profile: {
+              id: 'manager-1',
+              username: 'mobile-manager',
+              display_name: 'Mobile Manager',
+              created_at: '2025-01-01T00:00:00.000Z',
+              member_since: '2025-01-01T00:00:00.000Z',
+            },
+          }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await page.setViewportSize({ width: 320, height: 844 });
+    await signIn(page);
+    await page.goto('/profile');
+    await page.getByRole('button', { name: /Banner:/ }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Choose Banner Theme' });
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  });
+
+  test('rules section navigation stays compact and horizontally scrollable on phones', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await page.goto('/rules');
+
+    const nav = page.getByRole('navigation', { name: 'Rules sections' });
+    await expect(nav).toBeVisible();
+    const dimensions = await nav.evaluate((element) => ({
+      height: element.getBoundingClientRect().height,
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(dimensions.height).toBeLessThan(80);
+    expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);
   });
 
   test('signup brand starts near the top of the screen on phone widths', async ({ page }) => {
@@ -259,6 +318,116 @@ test.describe('uncovered shared UI', () => {
     await expect(page).toHaveURL(/\/players\/280$/);
   });
 
+  test('command palette manager and fantasy-team results open the manager details', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    const managerLookupIds: string[] = [];
+    const managerDetailsIds: string[] = [];
+    await page.route('**/api/command-search?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          players: [],
+          leagues: [],
+          managers: [{ id: 'manager-9', username: 'alice', display_name: 'Alice Manager', avatar_url: null }],
+          fantasyTeams: [{
+            id: 8,
+            name: 'Team Valor',
+            fantasy_seasons: { user_id: 'manager-9', users: { username: 'alice', display_name: 'Alice Manager' } },
+          }],
+          tournaments: [],
+        }),
+      });
+    });
+    await page.route('**/api/leaderboard?*', async (route) => {
+      const requestUrl = new URL(route.request().url());
+      const managerId = requestUrl.searchParams.get('managerId');
+      if (!managerId) {
+        await route.continue();
+        return;
+      }
+      managerLookupIds.push(managerId);
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          managerEntry: {
+            id: 8,
+            rank: 7,
+            total_points: 350,
+            gameweek_points: 22,
+            fantasy_teams: {
+              id: 123,
+              user_id: 'manager-9',
+              name: 'Team Valor',
+              profiles: { username: 'alice', display_name: 'Alice Manager', avatar_url: null, bio: null, country: 'US' },
+            },
+          },
+        }),
+      });
+    });
+    await page.route('**/api/leaderboard/managers/**', async (route) => {
+      managerDetailsIds.push(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          manager: {
+            username: 'alice',
+            displayName: 'Alice Manager',
+            avatarUrl: null,
+            bio: null,
+            country: 'United States',
+            countryCode: 'US',
+            memberSince: null,
+            teamName: 'Team Valor',
+            totalPoints: 350,
+            globalRank: 7,
+            gameweekPoints: 22,
+          },
+          squad: [],
+          recentGameweeks: [],
+        }),
+      });
+    });
+    await signIn(page);
+
+    await page.keyboard.press('Control+K');
+    const search = page.getByRole('combobox', { name: 'Search players, managers, fantasy teams, leagues, and tournaments' });
+    await search.fill('Alice');
+    await page.getByRole('option', { name: /Alice Manager @alice/ }).click();
+    await expect.poll(() => managerLookupIds).toContain('manager-9');
+    await expect.poll(() => managerDetailsIds).toEqual(['123']);
+    await expect(page.getByRole('heading', { name: 'Alice Manager' })).toBeVisible();
+    await expect(page).toHaveURL(/\/leaderboard$/);
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+K');
+    await page.getByRole('combobox', { name: 'Search players, managers, fantasy teams, leagues, and tournaments' }).fill('Valor');
+    await page.getByRole('option', { name: /Team Valor Owned by Alice/ }).click();
+    await expect(page.getByRole('heading', { name: 'Alice Manager' })).toBeVisible();
+    await expect(page).toHaveURL(/\/leaderboard$/);
+  });
+
+  test('command palette offers all primary quick-navigation destinations', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+
+    await page.keyboard.press('Control+K');
+    const search = page.getByRole('combobox', { name: 'Search players, managers, fantasy teams, leagues, and tournaments' });
+    for (const destination of ['Friends', 'Analytics', 'Profile', 'Settings', 'Notifications', 'Matches', 'Tournaments', 'Rules', 'Help']) {
+      await search.fill(destination);
+      await expect(page.getByRole('option').filter({ hasText: destination }).first()).toBeVisible();
+    }
+
+    await search.fill('Notifications');
+    await page.getByRole('option').filter({ hasText: 'Notifications' }).click();
+    await expect(page).toHaveURL(/\/notifications$/);
+  });
+
   test('command palette shows an API error and can close with Escape', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
@@ -276,6 +445,47 @@ test.describe('uncovered shared UI', () => {
     await expect(page.getByText('Search is temporarily unavailable. Please try again.')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeHidden();
+  });
+
+  test('mobile toast sits below the header and the page guide stays in document flow', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+    await createDashboardSuccessToast(page);
+
+    const mobileLayout = await page.evaluate(() => {
+      const header = document.querySelector('.dashboard-header');
+      const toastContainer = document.querySelector('.toast-stack-item')?.closest('[aria-label="Notifications"]');
+      const guide = document.querySelector('[aria-label="Open page guide"]');
+      return {
+        headerBottom: header?.getBoundingClientRect().bottom ?? 0,
+        toastTop: toastContainer?.getBoundingClientRect().top ?? 0,
+        guidePosition: guide ? getComputedStyle(guide.parentElement!).position : '',
+      };
+    });
+    expect(mobileLayout.toastTop).toBeGreaterThanOrEqual(mobileLayout.headerBottom + 10);
+    expect(mobileLayout.toastTop).toBeLessThanOrEqual(mobileLayout.headerBottom + 14);
+    expect(mobileLayout.guidePosition).not.toBe('fixed');
+  });
+
+  test('desktop toast and page guide do not overlap', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+    await createDashboardSuccessToast(page);
+
+    await expect(page.locator('.toast-stack-item').first()).toBeVisible();
+    await page.waitForTimeout(250);
+    const desktopDoesOverlap = await page.evaluate(() => {
+      const toast = document.querySelector('.toast-stack-item')?.getBoundingClientRect();
+      const guide = document.querySelector('[aria-label="Open page guide"]')?.getBoundingClientRect();
+      if (!toast || !guide) return false;
+      return toast.left < guide.right && toast.right > guide.left
+        && toast.top < guide.bottom && toast.bottom > guide.top;
+    });
+    expect(desktopDoesOverlap).toBe(false);
   });
 
   test('notification dropdown renders its empty state', async ({ page }) => {
@@ -489,6 +699,7 @@ test.describe('uncovered fantasy workflows', () => {
   test('players pagination loads the requested offset and displays its catalog row', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
+    await page.setViewportSize({ width: 390, height: 844 });
     const requestedOffsets: string[] = [];
     await page.route('**/api/players?*', async (route) => {
       const url = new URL(route.request().url());
@@ -529,7 +740,12 @@ test.describe('uncovered fantasy workflows', () => {
     await page.goto('/players?search=Catalog&page=2');
     await expect.poll(() => requestedOffsets).toContain('20');
 
-    await expect(page.getByText('Catalog Player 21', { exact: true })).toBeVisible();
+    const mobileCard = page.getByTestId('players-mobile-card');
+    await expect(mobileCard).toContainText('Catalog Player 21');
+    await expect(mobileCard.getByRole('link', { name: 'View profile' })).toBeVisible();
+    await expect(mobileCard.getByRole('button', { name: 'Add Catalog Player 21 to watchlist' })).toBeVisible();
+    const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(pageWidth).toBeLessThanOrEqual(390);
     expect(requestedOffsets).toContain('20');
   });
 
@@ -591,7 +807,9 @@ test.describe('uncovered fantasy workflows', () => {
   test('leaderboard pagination requests page two and replaces ranked managers', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
+    await page.setViewportSize({ width: 390, height: 844 });
     const requestedPages: string[] = [];
+    const managerDetailsIds: string[] = [];
     await page.route('**/api/leaderboard?*', async (route) => {
       const url = new URL(route.request().url());
       const requestedPage = url.searchParams.get('page') ?? '1';
@@ -632,10 +850,44 @@ test.describe('uncovered fantasy workflows', () => {
         body: JSON.stringify({ leaderboard, currentUserId: null }),
       });
     });
+    await page.route('**/api/leaderboard/managers/**', async (route) => {
+      managerDetailsIds.push(new URL(route.request().url()).pathname.split('/').pop() ?? '');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          manager: {
+            username: 'page_one_manager_1',
+            displayName: 'Page One Manager 1',
+            avatarUrl: null,
+            bio: null,
+            country: 'United States',
+            countryCode: 'US',
+            memberSince: null,
+            teamName: 'Page One Squad 1',
+            totalPoints: 4999,
+            globalRank: 1,
+            gameweekPoints: 50,
+          },
+          squad: [],
+          recentGameweeks: [],
+        }),
+      });
+    });
     await signIn(page);
 
     await page.goto('/leaderboard?country=US');
-    await expect(page.getByRole('table').getByText('Page One Squad 1', { exact: true })).toBeVisible();
+    const mobileCards = page.getByTestId('leaderboard-mobile-card');
+    await expect(mobileCards.first()).toContainText('Page One Squad 1');
+    const managerDetailsButton = mobileCards.first().getByRole('button', { name: "View Page One Manager 1's manager details" });
+    await expect(managerDetailsButton).toBeVisible();
+    const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(pageWidth).toBeLessThanOrEqual(390);
+    await managerDetailsButton.click();
+    await expect(page.getByRole('heading', { name: 'Page One Manager 1' })).toBeVisible();
+    await expect.poll(() => managerDetailsIds).toEqual(['1']);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
 
     const nextPageRequest = page.waitForRequest((request) =>
@@ -644,8 +896,8 @@ test.describe('uncovered fantasy workflows', () => {
     await page.getByRole('button', { name: 'Next', exact: true }).click();
     await nextPageRequest;
 
-    await expect(page.getByText('Page Two Squad', { exact: true })).toBeVisible();
-    await expect(page.getByRole('table').getByText('Page One Squad 1', { exact: true })).toHaveCount(0);
+    await expect(mobileCards).toHaveCount(1);
+    await expect(mobileCards.first()).toContainText('Page Two Squad');
     await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
     expect(requestedPages).toContain('2');
   });
@@ -709,6 +961,7 @@ test.describe('uncovered fantasy workflows', () => {
   test('transfer rejects a role mismatch before submission', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page);
+    await page.setViewportSize({ width: 390, height: 844 });
     let transferRequestCount = 0;
     await page.route('**/api/fantasy/transfer-context', async (route) => {
       await route.fulfill({
@@ -740,7 +993,7 @@ test.describe('uncovered fantasy workflows', () => {
           contentType: 'application/json',
           body: JSON.stringify({ data: [
             { id: 1, name: 'Carry One', in_game_name: 'Carry One', primary_role: 'Carry', current_price: 10, recent_points: 12, profile_image_url: null, professional_teams: { name: 'Team A' } },
-            { id: 9, name: 'New Mid', in_game_name: 'New Mid', primary_role: 'Mid', current_price: 12, recent_points: 15, profile_image_url: null, professional_teams: { name: 'Team I' } },
+            { id: 9, name: 'New Mid', in_game_name: 'New Mid', primary_role: 'Mid', current_price: 12, recent_points: 15, gameweek_points: 8, ownership_percentage: 12.3, profile_image_url: null, professional_teams: { name: 'Team I' } },
           ], total: 2 }),
         });
       }
@@ -752,11 +1005,76 @@ test.describe('uncovered fantasy workflows', () => {
     await signIn(page);
 
     await page.goto('/transfers');
-    await page.getByRole('row').filter({ hasText: 'New Mid' }).getByTitle('Select to buy').click();
+    const newMidRow = page.getByRole('row').filter({ hasText: 'New Mid' });
+    await expect(newMidRow).toContainText('Form 15');
+    await expect(newMidRow).toContainText('Own 12.3%');
+    await expect(newMidRow).toContainText('Last GW 8');
+    const selectButton = newMidRow.getByTitle('Select to buy');
+    const selectButtonBox = await selectButton.boundingBox();
+    expect(selectButtonBox?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(selectButtonBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await selectButton.click();
     await page.getByRole('row').filter({ hasText: 'Carry One' }).getByTitle('In your squad').click();
-    await expect(page.getByText('Role mismatch')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Confirm Transfer' })).toBeDisabled();
+    const mobileActions = page.getByRole('region', { name: 'Mobile transfer actions' });
+    await expect(mobileActions).toBeVisible();
+    await expect(mobileActions.getByRole('button', { name: 'Role mismatch' })).toBeDisabled();
     expect(transferRequestCount).toBe(0);
+  });
+
+  test('mobile squad-building action adds selected players from the sticky bar', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 50,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: [],
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{
+            id: 9,
+            name: 'New Carry',
+            in_game_name: 'New Carry',
+            primary_role: 'Carry',
+            current_price: 10,
+            recent_points: 15,
+            profile_image_url: null,
+            professional_teams: { name: 'Team I' },
+          }],
+          total: 1,
+        }),
+      });
+    });
+    await page.route('**/api/fantasy/squad/add', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ budget: 40, squadSize: 1, squadMaxSize: 8 }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/transfers');
+    const newCarryRow = page.getByRole('row').filter({ hasText: 'New Carry' });
+    await newCarryRow.getByTitle('Click to select').click();
+    const mobileActions = page.getByRole('region', { name: 'Mobile transfer actions' });
+    await expect(mobileActions).toBeVisible();
+    await mobileActions.getByRole('button', { name: 'Add 1 player' }).click();
+
+    await expect(page.getByText('Squad Updated')).toBeVisible();
+    await expect(mobileActions).toHaveCount(0);
   });
 
   test('transfer market pagination loads the next page and updates its player rows', async ({ page }) => {
@@ -934,6 +1252,49 @@ test.describe('uncovered fantasy workflows', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/settings\?section=profile$/);
     await expect(page.getByLabel('Display name')).toBeVisible();
+  });
+
+  test('Profile and Settings share regional readiness and account navigation', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.route('**/api/user/profile', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            profile: {
+              username: 'test-manager',
+              display_name: 'Test Manager',
+              email: e2eManager.email,
+              bio: 'A fantasy manager',
+              country_code: 'US',
+              timezone: 'America/New_York',
+              created_at: '2025-01-01T00:00:00.000Z',
+              member_since: '2025-01-01T00:00:00.000Z',
+            },
+          }),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await signIn(page);
+    await page.goto('/profile');
+
+    const regionalHealth = page.getByText('Regional settings', { exact: true }).locator('..');
+    await expect(regionalHealth).toContainText('Ready');
+    await page.getByTitle('Edit country in account settings').click();
+    await expect(page).toHaveURL('/settings?section=account');
+    await expect(page.getByRole('heading', { name: 'Account details' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'View profile' }).click();
+    await expect(page).toHaveURL('/profile');
+    await page.getByTitle('Edit timezone in account settings').click();
+    await expect(page).toHaveURL('/settings?section=account');
+
+    await page.goto('/settings');
+    await expect(page.getByRole('button', { name: 'Open Regional settings' })).toContainText('Configured');
   });
 
   test('league detail and nested dialogs support keyboard focus and Escape', async ({ page }) => {
@@ -1216,5 +1577,240 @@ test.describe('admin UI', () => {
       resolution_note: 'Verified the fix in production.',
     });
     expect(requestedStatuses).toContain('new');
+  });
+
+  test('admin scoring edits save on blur and reject empty numeric values', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page, { role: 'admin' });
+    const updates: Array<{ value?: number }> = [];
+    await page.route('**/api/admin/scoring/rules', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{
+          version: 1,
+          is_published: false,
+          rules: [{ id: 1, season_id: 1, rule_name: 'Kill Points', rule_key: 'kill_points', value: 1.5, is_enabled: true }],
+        }]),
+      });
+    });
+    await page.route('**/api/admin/scoring/rules/1', async (route) => {
+      updates.push(route.request().postDataJSON());
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await page.goto('/admin/scoring');
+
+    const valueInput = page.getByRole('spinbutton', { name: 'Rule value: Kill Points' });
+    await expect(valueInput).toHaveValue('1.5');
+    await valueInput.fill('10.25');
+    expect(updates).toHaveLength(0);
+    await valueInput.press('Enter');
+    await expect.poll(() => updates).toEqual([{ value: 10.25 }]);
+
+    await valueInput.fill('');
+    await valueInput.press('Enter');
+    await expect(page.locator('#scoring-rule-error-1')).toContainText('Enter a valid numeric value.');
+    expect(updates).toHaveLength(1);
+
+    const rulesTable = page.getByRole('table').last();
+    const scrollLayout = await rulesTable.evaluate((table) => ({
+      clientWidth: table.parentElement?.clientWidth ?? 0,
+      scrollWidth: table.parentElement?.scrollWidth ?? 0,
+    }));
+    expect(scrollLayout.scrollWidth).toBeGreaterThan(scrollLayout.clientWidth);
+  });
+
+  test('admin season status changes require confirmation and show server errors', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page, { role: 'admin' });
+    let statusUpdates = 0;
+    await page.route('**/api/admin/settings', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            seasons: [{ id: 1, name: 'Test Season', status: 'planning', start_date: null, end_date: null }],
+            gameweeks: [],
+          }),
+        });
+        return;
+      }
+      statusUpdates += 1;
+      if (statusUpdates > 1) {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+        return;
+      }
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Season status is locked.' }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/admin/seasons');
+
+    await page.getByRole('button', { name: 'Change status for Test Season' }).click();
+    const confirmation = page.getByRole('dialog', { name: 'Confirm season status change' });
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    expect(statusUpdates).toBe(0);
+
+    await page.getByRole('button', { name: 'Change status for Test Season' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm status change' }).click();
+    await expect(confirmation.getByRole('alert')).toContainText('Season status is locked.');
+    expect(statusUpdates).toBe(1);
+
+    await confirmation.getByRole('button', { name: 'Confirm status change' }).click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Test Season' }).locator('..').getByText('Active', { exact: true })).toBeVisible();
+    expect(statusUpdates).toBe(2);
+  });
+
+  test('admin team save failures are visible in the editor', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page, { role: 'admin' });
+    await page.route('**/api/teams?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{
+            id: 1,
+            name: 'Test Team',
+            slug: 'test-team',
+            tag: 'TT',
+            region: 'Global',
+            logo_url: '',
+            data_provider_id: 'test',
+            created_at: '2025-01-01T00:00:00.000Z',
+            updated_at: '2025-01-01T00:00:00.000Z',
+          }],
+        }),
+      });
+    });
+    await page.route('**/api/teams/1', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Team update rejected.' }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/admin/teams');
+    await page.getByRole('button', { name: 'Manage', exact: true }).click();
+    await page.getByRole('button', { name: 'Save Changes' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('Team update rejected.');
+  });
+
+  test('admin gameweek controls and user details tabs fit narrow screens', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page, { role: 'admin' });
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.route('**/api/gameweeks', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          gameweeks: [{
+            id: 1,
+            gameweek_number: 1,
+            status: 'active',
+            start_date: null,
+            end_date: null,
+            deadline: null,
+            match_count: 0,
+            top_scorer: null,
+          }],
+        }),
+      });
+    });
+    await page.route('**/api/admin/users?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          users: [{
+            id: 'target-user',
+            username: 'target-user',
+            display_name: 'Target User',
+            avatar_url: null,
+            bio: null,
+            country_code: 'US',
+            role: 'user',
+            is_premium: false,
+            subscription_tier: 'free',
+            created_at: '2025-01-01T00:00:00.000Z',
+            email: null,
+            fantasy_team: null,
+            leagues_count: 0,
+            reports_count: 0,
+          }],
+          total: 1,
+        }),
+      });
+    });
+    await page.route('**/api/admin/users/target-user', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: {
+            id: 'target-user',
+            username: 'target-user',
+            display_name: 'Target User',
+            avatar_url: null,
+            bio: null,
+            country_code: 'US',
+            timezone: 'UTC',
+            theme_preference: 'dark',
+            banner_theme: null,
+            email_notifications: false,
+            push_notifications: false,
+            live_squad_match_notifications: false,
+            match_data_processed_notifications: false,
+            fantasy_points_calculated_notifications: false,
+            role: 'user',
+            is_premium: false,
+            subscription_tier: 'free',
+            created_at: '2025-01-01T00:00:00.000Z',
+            updated_at: '2025-01-01T00:00:00.000Z',
+            email: null,
+            email_confirmed_at: null,
+            last_sign_in_at: null,
+          },
+          fantasy_seasons: [],
+          league_memberships: [],
+          created_leagues: [],
+          issue_reports: [],
+          audit_logs: [],
+        }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/admin/gameweeks');
+    for (const name of ['Details', 'Close', 'Lock']) {
+      const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+    }
+
+    await page.goto('/admin/users');
+    await page.getByRole('button', { name: 'Inspect' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Target User' });
+    await expect(dialog).toBeVisible();
+    const dialogBox = await dialog.boundingBox();
+    expect(dialogBox).not.toBeNull();
+    expect(dialogBox!.x).toBeGreaterThanOrEqual(0);
+    expect(dialogBox!.x + dialogBox!.width).toBeLessThanOrEqual(320);
+    const tabs = page.getByTestId('admin-user-detail-tabs');
+    const tabLayout = await tabs.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(tabLayout.scrollWidth).toBeGreaterThan(tabLayout.clientWidth);
   });
 });

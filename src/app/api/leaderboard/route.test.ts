@@ -192,4 +192,30 @@ describe('GET /api/leaderboard', () => {
     });
     expect(mockQueries.map(({ table }) => table)).toEqual(['fantasy_seasons']);
   });
+
+  it('returns a requested public manager entry without fetching the leaderboard page', async () => {
+    mockCurrentUserEntry = {
+      id: 11,
+      season_id: 3,
+      global_rank: 57,
+      previous_rank: 57,
+      total_points: 75,
+      gameweek_points_latest: 8,
+      user_id: 'manager-2',
+      users: { id: 'manager-2', username: 'bravo', display_name: 'Bravo', country_code: 'CA' },
+      fantasy_squads: [{ id: 101, name: 'Bravo Squad' }],
+    };
+
+    const response = await GET(new NextRequest('http://localhost/api/leaderboard?managerId=manager-2'));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(body.managerEntry).toMatchObject({
+      rank: 57,
+      fantasy_teams: { user_id: 'manager-2', name: 'Bravo Squad' },
+    });
+    expect(mockQueries.map(({ table }) => table)).toEqual(['fantasy_seasons']);
+    expect(mockQueries[0].filters).toContainEqual(['user_id', 'manager-2']);
+  });
 });

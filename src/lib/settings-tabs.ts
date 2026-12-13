@@ -20,6 +20,13 @@ export function parseSettingsTab(section: string | null): SettingsTab {
   return 'overview';
 }
 
+export function isRegionalSettingsConfigured(
+  countryCode: string | null | undefined,
+  timezone: string | null | undefined,
+): boolean {
+  return Boolean(countryCode && timezone);
+}
+
 export function getSettingsSavePayload(
   tab: 'account' | 'profile',
   formData: SettingsFormData,

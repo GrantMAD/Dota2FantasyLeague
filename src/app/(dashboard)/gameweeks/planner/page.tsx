@@ -122,7 +122,7 @@ export default function SquadPlannerPage() {
   const [fixtureDifficultyError, setFixtureDifficultyError] = useState<string | null>(null);
   const fixtureRequestId = useRef(0);
 
-  const loadFixtures = useCallback(async (teamIds: number[]) => {
+  const loadFixtures = useCallback(async (teamIds: number[], gameweekId: number | null) => {
     const requestId = ++fixtureRequestId.current;
     setFixtureLoading(true);
     setFixtureError(null);
@@ -145,6 +145,7 @@ export default function SquadPlannerPage() {
           page: String(page),
           limit: '100',
         });
+        if (gameweekId !== null) params.set('gameweekId', String(gameweekId));
         const response = await fetchWithAuth(`/api/matches?${params}`);
         const data = (await response.json()) as MatchesResponse;
         if (!response.ok) {
@@ -234,7 +235,17 @@ export default function SquadPlannerPage() {
       setLoading(true);
       setError(null);
       try {
-        const response = await fetchWithAuth('/api/fantasy/context');
+        const queryGameweekId = new URLSearchParams(window.location.search).get('gameweekId');
+        const parsedGameweekId = queryGameweekId === null ? null : Number(queryGameweekId);
+        const requestedGameweekId = parsedGameweekId !== null
+          && Number.isSafeInteger(parsedGameweekId)
+          && parsedGameweekId > 0
+          ? parsedGameweekId
+          : null;
+        const contextUrl = requestedGameweekId === null
+          ? '/api/fantasy/context'
+          : `/api/fantasy/context?gameweekId=${requestedGameweekId}`;
+        const response = await fetchWithAuth(contextUrl);
         const data = (await response.json()) as FantasyContext & { error?: string };
         if (!response.ok) {
           throw new Error(data.error || `Unable to load your fantasy squad (${response.status})`);
@@ -246,7 +257,7 @@ export default function SquadPlannerPage() {
           .map((player) => player.professional_teams?.id)
           .filter((teamId): teamId is number => teamId != null))];
         setLoading(false);
-        void loadFixtures(teamIds);
+        void loadFixtures(teamIds, data.gameweek?.id ?? requestedGameweekId);
       } catch (loadError: unknown) {
         if (!cancelled) {
           setError(loadError instanceof Error ? loadError.message : 'Failed to load the squad planner');
@@ -342,7 +353,7 @@ export default function SquadPlannerPage() {
           )}
           <div className="mt-5 flex flex-wrap gap-3">
             <Link
-              href="/lineups"
+              href={gameweek ? `/lineups?gameweekId=${gameweek.id}` : '/lineups'}
               className="rounded-lg bg-cyan-600 dark:bg-cyan-400 px-4 py-2 text-sm font-semibold text-white dark:text-slate-950 hover:bg-cyan-500 dark:hover:bg-cyan-300 transition-colors shadow-xs"
             >
               {gameweek?.isLocked ? 'View lineup' : 'Set lineup'}
@@ -618,7 +629,7 @@ export default function SquadPlannerPage() {
                   const teamIds = [...new Set(ownedPlayers
                     .map((player) => player.professional_teams?.id)
                     .filter((teamId): teamId is number => teamId != null))];
-                  void loadFixtures(teamIds);
+                  void loadFixtures(teamIds, gameweek?.id ?? null);
                 }}
                 disabled={fixtureLoading}
                 className="shrink-0 rounded-lg border border-amber-500/30 px-3 py-2 font-semibold text-amber-700 transition-colors hover:bg-amber-500/10 disabled:cursor-wait disabled:opacity-60 dark:text-amber-200"
@@ -644,7 +655,7 @@ export default function SquadPlannerPage() {
                   const teamIds = [...new Set(ownedPlayers
                     .map((player) => player.professional_teams?.id)
                     .filter((teamId): teamId is number => teamId != null))];
-                  void loadFixtures(teamIds);
+                  void loadFixtures(teamIds, gameweek?.id ?? null);
                 }}
                 disabled={fixtureLoading || fixtureDifficultyLoading}
                 className="shrink-0 rounded-lg border border-amber-500/30 px-3 py-2 font-semibold text-amber-700 transition-colors hover:bg-amber-500/10 disabled:cursor-wait disabled:opacity-60 dark:text-amber-200"

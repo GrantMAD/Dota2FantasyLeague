@@ -37,7 +37,6 @@ import { DashboardGreeting } from './DashboardGreeting';
 import { DashboardErrorAlert } from './DashboardErrorAlert';
 import { DashboardLineupProgress } from './DashboardLineupProgress';
 import { DashboardCaptainGuide } from './DashboardCaptainGuide';
-import { DashboardLocalDeadline } from './DashboardLocalDeadline';
 import {
   formatGameweekPointsDelta,
   formatGameweekRankMovement,
@@ -594,13 +593,6 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
 
                   <div className="flex shrink-0 items-center gap-2">
                     <Link
-                      href="/lineups"
-                      className="rounded-xl px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:opacity-90"
-                      style={{ background: 'var(--accent-primary)' }}
-                    >
-                      Edit Lineup
-                    </Link>
-                    <Link
                       href="/squads"
                       className="rounded-xl px-3.5 py-1.5 text-xs font-semibold transition hover:opacity-80"
                       style={{ background: 'var(--surface-raised)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }}
@@ -686,9 +678,6 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
               </div>
             ) : dashboardData ? (
               <DashboardQuickActions
-                activeSquadCount={dashboardData.activeSquadCount}
-                bankBalance={Number(dashboardData.bankBalance)}
-                freeTransfers={dashboardData.freeTransfers}
                 hasLeagues={dashboardData.leagueStandings.length > 0}
               />
             ) : null}
@@ -696,57 +685,6 @@ export function DashboardClient({ initialData, initialWhatsNew }: DashboardClien
 
           {/* Sidebar */}
           <div className="space-y-6">
-
-            {/* Upcoming Gameweek */}
-            {loading ? (
-              <div
-                className="rounded-2xl p-5 animate-pulse"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-              >
-                <div className="h-4 w-32 rounded mb-4" style={{ background: 'var(--surface-muted)' }} />
-                <div className="h-8 w-12 rounded mb-3" style={{ background: 'var(--surface-muted)' }} />
-                <div className="h-3 w-24 rounded" style={{ background: 'var(--surface-muted)' }} />
-              </div>
-            ) : (
-              <div
-                data-guide="dashboard-gameweek"
-                data-tour="dashboard-gameweek"
-                className="rounded-2xl p-5 shadow-sm transition-colors"
-                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}
-              >
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <h3 className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>Current Gameweek</h3>
-                  {dashboardData?.gameweek?.status === 'active' && (
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
-                      style={{
-                        background: 'color-mix(in srgb, var(--success) 12%, transparent)',
-                        color: 'var(--success)',
-                        border: '1px solid color-mix(in srgb, var(--success) 30%, transparent)',
-                      }}
-                    >
-                      Active
-                    </span>
-                  )}
-                </div>
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Gameweek</p>
-                    <p className="text-2xl font-black" style={{ color: 'var(--text-primary)' }}>
-                      {dashboardData?.gameweek?.gameweek_number || '-'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Deadline</p>
-                    <p className="text-sm font-semibold" style={{ color: 'var(--accent-primary)' }}>
-                      {dashboardData?.gameweek?.deadline
-                        ? <DashboardLocalDeadline deadline={dashboardData.gameweek.deadline} />
-                        : 'Not Set'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Captain Status */}
             {loading ? (

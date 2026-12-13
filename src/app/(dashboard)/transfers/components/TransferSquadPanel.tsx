@@ -244,7 +244,7 @@ export function TransferSquadPanel({
               <button
                 disabled={actionLoading || buildingSelections.size === 0}
                 onClick={submitAddToSquad}
-                className="w-full bg-[var(--accent-primary)] text-white text-xs font-bold py-2.5 rounded-lg transition-opacity hover:opacity-90 disabled:opacity-50 shadow-md"
+                className="hidden w-full bg-[var(--accent-primary)] text-white text-xs font-bold py-2.5 rounded-lg transition-opacity hover:opacity-90 disabled:opacity-50 shadow-md lg:block"
               >
                 {actionLoading ? 'Adding...' : totalSelected === 0 ? 'Select players from the list →' : `Confirm ${totalSelected} Player${totalSelected !== 1 ? 's' : ''}`}
               </button>
@@ -381,7 +381,7 @@ export function TransferSquadPanel({
                 data-tour="transfers-action"
                 disabled={actionLoading || selectedPlayerIn === null || selectedPlayerOut === null || !rolesMatch || insufficientBank}
                 onClick={submitTransfer}
-                className="mt-4 w-full rounded-lg bg-[var(--accent-primary)] py-2.5 text-xs font-bold text-white shadow-md transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="mt-4 hidden w-full rounded-lg bg-[var(--accent-primary)] py-2.5 text-xs font-bold text-white shadow-md transition-opacity hover:opacity-90 disabled:opacity-50 lg:block"
               >
                 {actionLoading ? 'Processing...' : 'Confirm Transfer'}
               </button>

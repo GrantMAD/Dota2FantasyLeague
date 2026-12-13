@@ -18,6 +18,15 @@ const staticNavigationItems: SearchResultItem[] = [
   { id: 'nav-leaderboard', title: 'Leaderboard', subtitle: 'Top global fantasy managers', category: 'Navigation', href: '/leaderboard' },
   { id: 'nav-gameweeks', title: 'Gameweek Schedule', subtitle: 'Deadlines and fixtures', category: 'Navigation', href: '/gameweeks' },
   { id: 'nav-planner', title: 'My Squad Planner', subtitle: 'Squad availability and fixtures', category: 'Navigation', href: '/gameweeks/planner' },
+  { id: 'nav-friends', title: 'Friends', subtitle: 'Your fantasy friends and activity', category: 'Navigation', href: '/friends' },
+  { id: 'nav-analytics', title: 'Analytics', subtitle: 'Fantasy performance and insights', category: 'Navigation', href: '/analytics' },
+  { id: 'nav-profile', title: 'Profile', subtitle: 'Your public profile and banner', category: 'Navigation', href: '/profile' },
+  { id: 'nav-settings', title: 'Settings', subtitle: 'Account preferences and security', category: 'Navigation', href: '/settings' },
+  { id: 'nav-notifications', title: 'Notifications', subtitle: 'Your alerts and updates', category: 'Navigation', href: '/notifications' },
+  { id: 'nav-matches', title: 'Matches', subtitle: 'Professional match schedule and results', category: 'Navigation', href: '/matches' },
+  { id: 'nav-tournaments', title: 'Tournaments', subtitle: 'Esports tournament schedule and results', category: 'Navigation', href: '/tournaments' },
+  { id: 'nav-rules', title: 'Rules', subtitle: 'Fantasy rules and scoring', category: 'Navigation', href: '/rules' },
+  { id: 'nav-help', title: 'Help', subtitle: 'Guides and support', category: 'Navigation', href: '/help' },
   { id: 'nav-recap', title: 'Season Recap', subtitle: 'Review and share a finished season', category: 'Navigation', href: '/season-recap' },
   { id: 'nav-learn', title: 'Learn Hub', subtitle: 'Guide, rules and fantasy basics', category: 'Pages', href: '/learn' },
   { id: 'nav-premium', title: 'Premium Tools', subtitle: 'Advanced analytics and fantasy tools', category: 'Pages', href: '/premium' },
@@ -91,7 +100,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           fantasyTeams?: Array<{
             id: number;
             name: string;
-            fantasy_seasons: { users: { username: string; display_name: string | null } };
+            fantasy_seasons: {
+              user_id: string;
+              users: { username: string; display_name: string | null };
+            };
           }>;
           tournaments?: Array<{
             id: number;
@@ -130,7 +142,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             title: manager.display_name || manager.username,
             subtitle: `@${manager.username}`,
             category: 'Managers',
-            href: `/leaderboard`,
+            href: `/leaderboard?managerId=${encodeURIComponent(manager.id)}`,
             avatarUrl: manager.avatar_url,
           })),
           ...fantasyTeams.map((team): SearchResultItem => ({
@@ -138,7 +150,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             title: team.name,
             subtitle: `Owned by ${team.fantasy_seasons?.users?.display_name || team.fantasy_seasons?.users?.username || 'Unknown'}`,
             category: 'Fantasy Teams',
-            href: `/leaderboard`,
+            href: `/leaderboard?managerId=${encodeURIComponent(team.fantasy_seasons.user_id)}`,
           })),
           ...tournaments.map((tournament): SearchResultItem => ({
             id: `tournament-${tournament.id}`,

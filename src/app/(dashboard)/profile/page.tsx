@@ -13,6 +13,7 @@ import {
 } from './components/bannerThemes';
 import { BannerThemeSelector } from './components/BannerThemeSelector';
 import { AccountHealthProgress } from './components/AccountHealthProgress';
+import { isRegionalSettingsConfigured } from '@/lib/settings-tabs';
 import { ProfileAchievements } from './components/ProfileAchievements';
 import { computeAchievements, getSeasonRankTier } from './components/achievementsData';
 
@@ -165,7 +166,7 @@ export default function ProfilePage() {
     ['Profile identity', Boolean(profile.display_name || profile.username)],
     ['Fantasy squad', hasFantasyTeam],
     ['Bio added', hasBio],
-    ['Preferences set', Boolean(profile.timezone)],
+    ['Regional settings', isRegionalSettingsConfigured(profile.country_code, profile.timezone)],
   ] : [];
   const completedHealthCount = accountHealthItems.filter(([, complete]) => complete).length;
 
@@ -297,16 +298,18 @@ export default function ProfilePage() {
           </div>
           <div className="mt-5 flex flex-wrap gap-2 text-xs text-[var(--text-secondary)]">
             <Link
-              href="/settings?section=profile"
+              href="/settings?section=account"
               className="rounded-full border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 transition hover:border-cyan-500/40 hover:text-[var(--text-primary)]"
-              title="Edit country in settings"
+              title="Edit country in account settings"
+              aria-label="Edit country in account settings"
             >
               {formatCountryLabel(profile?.country_code)}
             </Link>
             <Link
-              href="/settings?section=profile"
+              href="/settings?section=account"
               className="rounded-full border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-1.5 transition hover:border-cyan-500/40 hover:text-[var(--text-primary)]"
-              title="Edit timezone in settings"
+              title="Edit timezone in account settings"
+              aria-label="Edit timezone in account settings"
             >
               {formatTimezoneLabel(profile?.timezone)}
             </Link>

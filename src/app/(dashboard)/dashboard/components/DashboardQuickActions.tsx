@@ -1,43 +1,14 @@
 import Link from 'next/link';
-import { ArrowLeftRight, ArrowRight, CalendarClock, Shield, Trophy, UserCheck } from 'lucide-react';
+import { ArrowRight, CalendarClock, Trophy } from 'lucide-react';
 
 interface DashboardQuickActionsProps {
-  activeSquadCount: number;
-  bankBalance: number;
-  freeTransfers: number;
-  deadlineCountdown?: string;
   hasLeagues: boolean;
 }
 
 export function DashboardQuickActions({
-  activeSquadCount,
-  bankBalance,
-  freeTransfers,
-  deadlineCountdown = '',
   hasLeagues,
 }: DashboardQuickActionsProps) {
-  const deadlinePassed = deadlineCountdown === 'Deadline passed';
   const actions = [
-    {
-      title: activeSquadCount > 0 ? 'Set your lineup' : 'Build your first squad',
-      description: activeSquadCount > 0
-        ? deadlinePassed
-          ? 'The deadline has passed. Review your current lineup.'
-          : `Choose your starters and captain${deadlineCountdown ? ` before ${deadlineCountdown}` : ' before the gameweek deadline'}.`
-        : `Draft your squad and start your season with ${bankBalance.toFixed(1)}M available.`,
-      href: activeSquadCount > 0 ? '/lineups' : '/squads',
-      icon: activeSquadCount > 0 ? UserCheck : Shield,
-    },
-    {
-      title: freeTransfers > 0
-        ? `Use ${freeTransfers} free transfer${freeTransfers === 1 ? '' : 's'}`
-        : 'Scout the transfer market',
-      description: freeTransfers > 0
-        ? 'Improve your squad without using a transfer chip.'
-        : 'Find players who can strengthen your next lineup.',
-      href: '/transfers',
-      icon: ArrowLeftRight,
-    },
     {
       title: hasLeagues ? 'Check your league standings' : 'Join a league',
       description: hasLeagues
@@ -47,10 +18,8 @@ export function DashboardQuickActions({
       icon: Trophy,
     },
     {
-      title: deadlinePassed ? 'Review the gameweek' : 'Check the next deadline',
-      description: deadlinePassed
-        ? 'Review the schedule and completed fixtures.'
-        : 'See upcoming fixtures and gameweek timing.',
+      title: 'Browse gameweek fixtures',
+      description: 'Review upcoming fixtures and recent results.',
       href: '/gameweeks',
       icon: CalendarClock,
     },
@@ -58,7 +27,7 @@ export function DashboardQuickActions({
 
   return (
     <section className="mb-8">
-      <h2 className="mb-4 text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Your Next Moves</h2>
+      <h2 className="mb-4 text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Explore your season</h2>
       <div data-guide="dashboard-actions" data-tour="dashboard-actions" className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {actions.map((action) => {
           const Icon = action.icon;

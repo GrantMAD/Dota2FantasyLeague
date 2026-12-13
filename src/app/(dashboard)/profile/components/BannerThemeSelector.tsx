@@ -45,7 +45,7 @@ export function BannerThemeSelector({ currentTheme, onSelectTheme }: BannerTheme
             aria-modal="true"
             aria-label="Choose Banner Theme"
             tabIndex={-1}
-            className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[90vw] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-2xl backdrop-blur-xl sm:w-96"
+            className="absolute left-0 right-auto top-full z-50 mt-2 w-80 max-w-[90vw] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-0 sm:w-96"
           >
             <div className="mb-3 flex items-center justify-between border-b border-[var(--border)] pb-2">
               <div className="flex items-center gap-2">

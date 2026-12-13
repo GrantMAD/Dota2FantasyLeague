@@ -249,6 +249,15 @@ export default function SquadsPage() {
       bench,
     };
   }, [ownedRoster]);
+  const pitchStarterCount = [
+    pitchRoster.offlane,
+    pitchRoster.mid,
+    pitchRoster.carry,
+    pitchRoster.pos4,
+    pitchRoster.pos5,
+  ].filter(Boolean).length;
+  const hasSavedStartingLineup = ownedRoster.some((item) => item.lineupEntry?.is_starter);
+  const isPitchPreview = ownedRoster.length > 0 && !hasSavedStartingLineup;
 
   // Transfer history summary calculations
   const historySummary = useMemo(() => {
@@ -319,7 +328,7 @@ export default function SquadsPage() {
             Make Transfers
           </Link>
           <Link
-            href="/lineups"
+            href={gameweek ? `/lineups?gameweekId=${gameweek.id}` : '/lineups'}
             className="flex items-center gap-2 rounded-xl bg-linear-to-r from-amber-500 to-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/20 transition-all hover:from-amber-400 hover:to-orange-500"
           >
             Edit Lineup
@@ -868,7 +877,11 @@ export default function SquadsPage() {
                       color: 'var(--text-muted)',
                     }}
                   >
-                    5 Starters on Pitch
+                    {loading
+                      ? 'Loading starters'
+                      : isPitchPreview
+                        ? `${pitchStarterCount}/5 · Suggested preview`
+                        : `${pitchStarterCount}/5 Starters on Pitch`}
                   </span>
                 </div>
 
@@ -897,7 +910,10 @@ export default function SquadsPage() {
                   </div>
 
                   {/* Dual Support / Roam Lane */}
-                  <div className="flex justify-around sm:px-16">
+                  <div
+                    data-testid="squad-pitch-support-lane"
+                    className="relative grid grid-cols-1 justify-items-center gap-3 sm:grid-cols-2 sm:px-16"
+                  >
                     <PitchPlayerSlot
                       roleTitle="Pos 4 · Support"
                       roleFilter="Support"
@@ -1319,7 +1335,13 @@ export default function SquadsPage() {
               </div>
               <div className="rounded-xl border p-3" style={{ background: "var(--surface-raised)", borderColor: "var(--border)" }}>
                 <p className="text-xs text-[var(--text-muted)]">Availability</p>
-                <p className="mt-1 text-sm font-semibold capitalize text-emerald-400">
+                <p className={`mt-1 text-sm font-semibold capitalize ${
+                  !selectedPlayer.availability_status
+                    ? 'text-[var(--text-muted)]'
+                    : selectedPlayer.availability_status === 'available'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-rose-700 dark:text-rose-400'
+                }`}>
                   {selectedPlayer.availability_status || 'Unknown'}
                 </p>
               </div>
@@ -1334,7 +1356,9 @@ export default function SquadsPage() {
                       key={performance.id}
                       className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-3 text-sm"
                     >
-                      <span className="text-[var(--text-primary)]">GW {performance.gameweek_id}</span>
+                      <span className="text-[var(--text-primary)]">
+                        GW {performance.gameweeks?.gameweek_number ?? '—'}
+                      </span>
                       <span className="text-[var(--text-secondary)]">
                         {performance.kills}/{performance.deaths}/{performance.assists}
                       </span>

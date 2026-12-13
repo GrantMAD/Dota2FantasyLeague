@@ -142,7 +142,7 @@ describe('GET /api/command-search', () => {
   });
 
   it('returns fantasy team results matching the search term', async () => {
-    const teamRows = [{ id: 7, name: 'Team Valor', fantasy_seasons: { users: { username: 'bob', display_name: 'Bob' } } }];
+    const teamRows = [{ id: 7, name: 'Team Valor', fantasy_seasons: { user_id: 'user-2', users: { username: 'bob', display_name: 'Bob' } } }];
     const mockFrom = jest.fn((table: string) => {
       if (table === 'professional_players') return createQuery([]);
       if (table === 'league_participants') return createQuery([]);

@@ -38,6 +38,12 @@ export function TransferPlayerDetailsModal({
       : ownership >= 15
         ? { label: 'Popular', className: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30' }
         : { label: 'Differential', className: 'text-purple-400 bg-purple-500/10 border-purple-500/30' };
+  const isUnavailable = Boolean(
+    player.availability_status && player.availability_status !== 'available',
+  );
+  const availabilityBadgeClass = isUnavailable
+    ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 
   return (
     <div
@@ -91,7 +97,7 @@ export function TransferPlayerDetailsModal({
                 <span className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-bold uppercase text-[var(--text-secondary)]">
                   {player.primary_role}
                 </span>
-                <span className="rounded border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold capitalize text-emerald-400">
+                <span className={`rounded border px-2 py-0.5 text-xs font-semibold capitalize ${availabilityBadgeClass}`}>
                   {player.availability_status || 'Available'}
                 </span>
                 {ownershipBadge && (
@@ -186,8 +192,8 @@ export function TransferPlayerDetailsModal({
                 No individual match performances recorded yet for this season.
               </div>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-[var(--border)]">
-                <table className="w-full text-left text-xs">
+              <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                <table className="w-full min-w-[34rem] text-left text-xs">
                   <thead className="bg-[var(--surface-raised)] uppercase tracking-wider text-[var(--text-muted)]">
                     <tr>
                       <th className="px-3 py-2.5">Gameweek</th>
@@ -212,7 +218,9 @@ export function TransferPlayerDetailsModal({
 
                       return (
                         <tr key={performance.id} className="transition-colors hover:bg-[var(--surface-raised)]">
-                          <td className="px-3 py-2.5 font-sans font-medium text-[var(--text-secondary)]">GW {performance.gameweek_id}</td>
+                          <td className="px-3 py-2.5 font-sans font-medium text-[var(--text-secondary)]">
+                            GW {performance.gameweeks?.gameweek_number ?? '—'}
+                          </td>
                           <td className="px-3 py-2.5 font-sans text-[var(--text-primary)]">vs {opponentName}</td>
                           <td className="px-3 py-2.5 text-center text-[var(--text-secondary)]">{performance.kills}/{performance.deaths}/{performance.assists}</td>
                           <td className="px-3 py-2.5 text-center text-[var(--text-muted)]">{performance.gold_per_minute} / {performance.experience_per_minute}</td>

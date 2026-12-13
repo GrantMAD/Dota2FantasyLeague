@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import {
   getSettingsSavePayload,
+  isRegionalSettingsConfigured,
   parseSettingsTab,
   type SettingsTab,
 } from '@/lib/settings-tabs';
@@ -529,8 +530,8 @@ function SettingsContent() {
                   },
                   {
                     label: 'Regional settings',
-                    status: formData.countryCode && formData.timezone ? 'Configured' : 'Needs attention',
-                    complete: Boolean(formData.countryCode && formData.timezone),
+                    status: isRegionalSettingsConfigured(formData.countryCode, formData.timezone) ? 'Configured' : 'Needs attention',
+                    complete: isRegionalSettingsConfigured(formData.countryCode, formData.timezone),
                     tabTarget: 'account' as SettingsTab,
                   },
                   {

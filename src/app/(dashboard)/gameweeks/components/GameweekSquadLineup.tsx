@@ -153,7 +153,7 @@ export function GameweekSquadLineup({
           <span>{error}</span>
         </div>
         <Link
-          href="/lineups"
+          href={`/lineups?gameweekId=${gameweekId}`}
           className="text-xs font-semibold text-rose-200 underline hover:text-white shrink-0"
         >
           Go to Lineups
@@ -300,7 +300,7 @@ export function GameweekSquadLineup({
           {/* Link to Edit Lineups if upcoming */}
           {isUpcoming && (
             <Link
-              href="/lineups"
+              href={`/lineups?gameweekId=${gameweekId}`}
               className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-cyan-500/20"
             >
               <span>Edit Lineup</span>
@@ -320,7 +320,7 @@ export function GameweekSquadLineup({
           </p>
           {isUpcoming && (
             <Link
-              href="/lineups"
+              href={`/lineups?gameweekId=${gameweekId}`}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition"
             >
               <span>Set Your Starting 5 Now</span>

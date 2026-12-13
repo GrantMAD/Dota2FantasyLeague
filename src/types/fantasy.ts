@@ -78,6 +78,7 @@ export interface FantasyPlayer {
 export interface PlayerPerformanceRecord {
   id: number;
   gameweek_id: number;
+  gameweeks?: { gameweek_number: number } | null;
   kills: number;
   deaths: number;
   assists: number;

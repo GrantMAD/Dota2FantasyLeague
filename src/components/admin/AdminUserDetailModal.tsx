@@ -266,12 +266,12 @@ export default function AdminUserDetailModal({
         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden my-8 flex flex-col max-h-[90vh]"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50 dark:bg-slate-800/50">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-4 py-4 bg-slate-50 dark:bg-slate-800/50 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 dark:text-amber-400">
               <User className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 id="admin-user-detail-title" className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 {data?.user.display_name || data?.user.username || 'User Details'}
                 {data?.user.role === 'admin' && (
@@ -285,7 +285,7 @@ export default function AdminUserDetailModal({
                   </span>
                 )}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+              <p className="break-all text-xs text-slate-500 dark:text-slate-400 font-mono">
                 ID: {userId}
               </p>
             </div>
@@ -302,11 +302,11 @@ export default function AdminUserDetailModal({
         </div>
 
         {/* Modal Tabs */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-6 gap-2">
+        <div data-testid="admin-user-detail-tabs" className="no-scrollbar flex overflow-x-auto border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 gap-2 sm:px-6">
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className={`py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
               activeTab === 'overview'
                 ? 'border-amber-500 text-amber-600 dark:text-amber-400'
                 : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
@@ -317,7 +317,7 @@ export default function AdminUserDetailModal({
           <button
             type="button"
             onClick={() => setActiveTab('squad')}
-            className={`py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
               activeTab === 'squad'
                 ? 'border-amber-500 text-amber-600 dark:text-amber-400'
                 : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
@@ -328,7 +328,7 @@ export default function AdminUserDetailModal({
           <button
             type="button"
             onClick={() => setActiveTab('leagues')}
-            className={`py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
               activeTab === 'leagues'
                 ? 'border-amber-500 text-amber-600 dark:text-amber-400'
                 : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
@@ -339,7 +339,7 @@ export default function AdminUserDetailModal({
           <button
             type="button"
             onClick={() => setActiveTab('activity')}
-            className={`py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap py-3 px-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${
               activeTab === 'activity'
                 ? 'border-amber-500 text-amber-600 dark:text-amber-400'
                 : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
@@ -350,7 +350,7 @@ export default function AdminUserDetailModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto flex-1 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 space-y-6">
+        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 space-y-6 sm:p-6">
           {loading && (
             <div className="py-16 text-center text-slate-400 animate-pulse space-y-3">
               <div className="w-12 h-12 border-4 border-amber-500/20 border-t-amber-500 rounded-full animate-spin mx-auto" />
@@ -372,7 +372,7 @@ export default function AdminUserDetailModal({
                 <div className="space-y-6">
                   {/* Identity Banner */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-center gap-4">
+                    <div className="min-w-0 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-center gap-4">
                       {data.user.avatar_url ? (
                         <Image
                           src={data.user.avatar_url}
@@ -387,9 +387,9 @@ export default function AdminUserDetailModal({
                           {data.user.username.slice(0, 2).toUpperCase()}
                         </div>
                       )}
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Username</p>
-                        <p className="font-bold text-slate-900 dark:text-white">@{data.user.username}</p>
+                        <p className="break-all font-bold text-slate-900 dark:text-white">@{data.user.username}</p>
                       </div>
                     </div>
 
@@ -602,8 +602,8 @@ export default function AdminUserDetailModal({
                             </div>
                           ) : (
                             members.map((m) => (
-                              <div key={m.id} className="p-3 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                                <div className="flex items-center gap-3">
+                              <div key={m.id} className="p-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors sm:flex-nowrap">
+                                <div className="flex min-w-0 items-center gap-3">
                                   {m.professional_players?.profile_image_url ? (
                                     <Image
                                       src={m.professional_players.profile_image_url}
@@ -618,11 +618,11 @@ export default function AdminUserDetailModal({
                                       {m.professional_players?.name?.slice(0, 2) || 'P'}
                                     </div>
                                   )}
-                                  <div>
-                                    <p className="font-bold text-sm text-slate-900 dark:text-white">
+                                  <div className="min-w-0">
+                                    <p className="break-words font-bold text-sm text-slate-900 dark:text-white">
                                       {m.professional_players?.in_game_name || m.professional_players?.name || 'Unknown Player'}
                                     </p>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                                    <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                                       <span className="uppercase font-semibold text-amber-600 dark:text-amber-400">
                                         {m.professional_players?.primary_role?.replace('_', ' ') || 'Player'}
                                       </span>
@@ -670,16 +670,16 @@ export default function AdminUserDetailModal({
                         </div>
                       ) : (
                         data.league_memberships.map((membership) => (
-                          <div key={membership.id} className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                            <div>
-                              <p className="font-bold text-sm text-slate-900 dark:text-white">
+                          <div key={membership.id} className="p-4 flex flex-col gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="break-words font-bold text-sm text-slate-900 dark:text-white">
                                 {membership.leagues?.name || `League #${membership.id}`}
                               </p>
                               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                 Type: <span className="uppercase font-semibold">{membership.leagues?.league_type}</span> • {membership.leagues?.privacy_level}
                               </p>
                             </div>
-                            <div className="text-right flex items-center gap-4">
+                            <div className="flex shrink-0 items-center gap-4 sm:text-right">
                               <div>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">Rank</p>
                                 <p className="font-bold text-slate-900 dark:text-white">#{membership.rank ?? '—'}</p>
@@ -705,9 +705,9 @@ export default function AdminUserDetailModal({
                       </div>
                       <div className="divide-y divide-slate-200 dark:divide-slate-800">
                         {data.created_leagues.map((league) => (
-                          <div key={league.id} className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                            <div>
-                              <p className="font-bold text-sm text-slate-900 dark:text-white">{league.name}</p>
+                          <div key={league.id} className="p-4 flex flex-col gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="break-words font-bold text-sm text-slate-900 dark:text-white">{league.name}</p>
                               <p className="text-xs text-slate-500 dark:text-slate-400">
                                 {league.current_participants} / {league.max_participants} members • Created {new Date(league.created_at).toLocaleDateString()}
                               </p>
@@ -740,9 +740,9 @@ export default function AdminUserDetailModal({
                         </div>
                       ) : (
                         data.issue_reports.map((r) => (
-                          <div key={r.id} className="p-3.5 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                            <div>
-                              <p className="font-semibold text-sm text-slate-900 dark:text-white">{r.title}</p>
+                          <div key={r.id} className="p-3.5 flex flex-col gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="break-words font-semibold text-sm text-slate-900 dark:text-white">{r.title}</p>
                               <p className="text-xs text-slate-500 dark:text-slate-400">
                                 {r.category} • Severity: {r.severity} • {new Date(r.created_at).toLocaleDateString()}
                               </p>
@@ -770,8 +770,8 @@ export default function AdminUserDetailModal({
                         </div>
                       ) : (
                         data.audit_logs.map((log) => (
-                          <div key={log.id} className="p-3 flex items-center justify-between text-xs">
-                            <div>
+                          <div key={log.id} className="p-3 flex flex-col gap-1 text-xs sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0 break-words">
                               <span className="font-semibold text-slate-900 dark:text-white uppercase mr-2">
                                 {log.action}
                               </span>
@@ -794,7 +794,7 @@ export default function AdminUserDetailModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="border-t border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end">
+        <div className="border-t border-slate-200 dark:border-slate-800 px-4 py-4 bg-slate-50 dark:bg-slate-800/50 flex justify-end sm:px-6">
           <button
             type="button"
             onClick={onClose}

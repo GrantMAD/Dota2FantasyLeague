@@ -1,4 +1,4 @@
-import { getSettingsSavePayload, parseSettingsTab } from './settings-tabs';
+import { getSettingsSavePayload, isRegionalSettingsConfigured, parseSettingsTab } from './settings-tabs';
 
 describe('settings tabs', () => {
   it('maps valid URL sections and falls back to overview', () => {
@@ -28,5 +28,12 @@ describe('settings tabs', () => {
       display_name: 'New Display',
       bio: 'New bio',
     });
+  });
+
+  it('requires both country and timezone for regional settings readiness', () => {
+    expect(isRegionalSettingsConfigured('US', 'America/New_York')).toBe(true);
+    expect(isRegionalSettingsConfigured('', 'America/New_York')).toBe(false);
+    expect(isRegionalSettingsConfigured('US', '')).toBe(false);
+    expect(isRegionalSettingsConfigured(null, null)).toBe(false);
   });
 });

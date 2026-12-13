@@ -4,6 +4,7 @@ import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useMemo, useState, useEffect } from 'react';
 import NextImage from 'next/image';
 import { Trophy, Pencil, X, Check, Globe, Clock, Database, Link, Image as ImageIcon } from 'lucide-react';
+import { useToast } from '@/components/Toast';
 
 interface TeamRecord {
   id: number;
@@ -50,6 +51,7 @@ function formatDate(iso: string | null | undefined) {
 }
 
 export default function AdminTeamsPage() {
+  const toast = useToast();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | TeamRecord['status']>('all');
   const [teams, setTeams] = useState<TeamRecord[]>([]);
@@ -57,6 +59,7 @@ export default function AdminTeamsPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Partial<TeamRecord>>({});
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadTeams() {
@@ -106,9 +109,11 @@ export default function AdminTeamsPage() {
     if (editingId === team.id) {
       setEditingId(null);
       setDraft({});
+      setSaveError(null);
       return;
     }
     setEditingId(team.id);
+    setSaveError(null);
     setDraft({
       name: team.name,
       slug: team.slug,
@@ -120,6 +125,7 @@ export default function AdminTeamsPage() {
 
   const handleSave = async (team: TeamRecord) => {
     setSaving(true);
+    setSaveError(null);
     try {
       const res = await fetchWithAuth(`/api/teams/${team.id}`, {
         method: 'PATCH',
@@ -152,11 +158,15 @@ export default function AdminTeamsPage() {
         setEditingId(null);
         setDraft({});
       } else {
-        const json = await res.json().catch(() => ({}));
-        console.error('Failed to save team', json);
+        const json = await res.json().catch(() => null) as { error?: string } | null;
+        const message = json?.error || 'Failed to save team changes.';
+        setSaveError(message);
+        toast.error('Team Save Failed', message);
       }
     } catch (err) {
-      console.error('Error saving team', err);
+      const message = err instanceof Error ? err.message : 'Unable to save team changes.';
+      setSaveError(message);
+      toast.error('Team Save Failed', message);
     } finally {
       setSaving(false);
     }
@@ -327,6 +337,11 @@ export default function AdminTeamsPage() {
                 >
                   Edit Team
                 </h4>
+                {saveError && (
+                  <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+                    {saveError}
+                  </p>
+                )}
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                   <Field label="Team Name">
                     <input

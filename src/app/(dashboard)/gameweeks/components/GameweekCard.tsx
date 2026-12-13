@@ -149,7 +149,7 @@ export function GameweekCard({ gameweek, compact = false, expanded, onExpandedCh
       <div className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
         <div className="flex items-center gap-3">
           {gameweek.status === 'active' ? (
-            <Link href="/lineups" className="text-sm font-medium text-amber-700 hover:text-amber-600 dark:text-amber-300 dark:hover:text-amber-200">
+            <Link href={`/lineups?gameweekId=${gameweek.id}`} className="text-sm font-medium text-amber-700 hover:text-amber-600 dark:text-amber-300 dark:hover:text-amber-200">
               Manage Lineup →
             </Link>
           ) : gameweek.status === 'upcoming' ? (

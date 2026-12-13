@@ -174,20 +174,33 @@ function NewSeasonModal({ onClose, onCreated }: { onClose: () => void; onCreated
 function SeasonCard({ season, onStatusChange }: { season: SeasonRecord; onStatusChange: (id: number, status: UiStatus) => void }) {
   const [updating, setUpdating] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [confirmStatusChange, setConfirmStatusChange] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const statusDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: confirmStatusChange,
+    onClose: () => {
+      if (!updating) setConfirmStatusChange(false);
+    },
+    initialFocusRef: confirmButtonRef,
+  });
+  const nextStatus = STATUS_CYCLE[(STATUS_CYCLE.indexOf(season.status) + 1) % STATUS_CYCLE.length];
 
-  async function cycleStatus() {
-    const idx = STATUS_CYCLE.indexOf(season.status);
-    const next = STATUS_CYCLE[(idx + 1) % STATUS_CYCLE.length];
+  async function updateStatus() {
     setUpdating(true);
+    setStatusError(null);
     try {
       const res = await fetchWithAuth('/api/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'season', id: season.id, status: next }),
+        body: JSON.stringify({ type: 'season', id: season.id, status: nextStatus }),
       });
-      if (res.ok) onStatusChange(season.id, next);
-    } catch {
-      console.error('Failed to update season status');
+      const data = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(data?.error || 'Failed to update season status.');
+      onStatusChange(season.id, nextStatus);
+      setConfirmStatusChange(false);
+    } catch (error: unknown) {
+      setStatusError(error instanceof Error ? error.message : 'Failed to update season status.');
     } finally {
       setUpdating(false);
     }
@@ -231,11 +244,15 @@ function SeasonCard({ season, onStatusChange }: { season: SeasonRecord; onStatus
             </button>
           )}
           <button
-            onClick={cycleStatus}
+            onClick={() => {
+              setStatusError(null);
+              setConfirmStatusChange(true);
+            }}
             disabled={updating}
+            aria-label={`Change status for ${season.name}`}
             className="flex items-center gap-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 px-4 py-2 font-medium text-amber-400 text-sm transition-colors disabled:opacity-60"
           >
-            {updating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            <Check className="w-4 h-4" />
             Update Status
           </button>
         </div>
@@ -259,6 +276,49 @@ function SeasonCard({ season, onStatusChange }: { season: SeasonRecord; onStatus
               }`}>{gw.status}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {confirmStatusChange && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div
+            ref={statusDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`season-status-title-${season.id}`}
+            tabIndex={-1}
+            className="w-full max-w-md rounded-xl border border-amber-500/30 bg-slate-900 p-6 shadow-2xl"
+          >
+            <h2 id={`season-status-title-${season.id}`} className="text-lg font-semibold text-white">
+              Confirm season status change
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              Change <span className="font-semibold text-white">{season.name}</span> from{' '}
+              <span className="font-semibold text-white">{STATUS_LABELS[season.status]}</span> to{' '}
+              <span className="font-semibold text-amber-300">{STATUS_LABELS[nextStatus]}</span>?
+            </p>
+            {statusError && <p role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{statusError}</p>}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmStatusChange(false)}
+                disabled={updating}
+                className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                ref={confirmButtonRef}
+                type="button"
+                onClick={() => void updateStatus()}
+                disabled={updating}
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+              >
+                {updating && <Loader2 className="h-4 w-4 animate-spin" />}
+                {updating ? 'Saving…' : 'Confirm status change'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

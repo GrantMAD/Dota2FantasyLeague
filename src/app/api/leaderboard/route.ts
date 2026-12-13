@@ -41,6 +41,18 @@ async function getHandler(request: NextRequest) {
       return result;
     }
 
+    const managerId = searchParams.get('managerId')?.trim();
+    if (managerId) {
+      const managerEntry = await getCurrentUserLeaderboardEntry(
+        supabase,
+        managerId,
+        { seasonId, gameweekId, country },
+      );
+      const result = NextResponse.json({ managerEntry });
+      result.headers.set('Cache-Control', 'private, no-store');
+      return result;
+    }
+
     const response = await getLeaderboardData(supabase, { seasonId, gameweekId, country, page, limit });
 
     let leaderboard = response.leaderboard;

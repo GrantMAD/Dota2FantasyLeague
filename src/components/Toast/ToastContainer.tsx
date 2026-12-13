@@ -10,6 +10,7 @@ export function ToastContainer() {
   const { toasts, exitingToastIds, pausedToastIds } = useToastState();
   const { dismissAll, pause, resume } = useToast();
   const [isMobile, setIsMobile] = useState(false);
+  const [mobileTop, setMobileTop] = useState(112);
   const mobileHiddenToastIds = useRef(new Set<string>());
 
   useEffect(() => {
@@ -18,6 +19,43 @@ export function ToastContainer() {
     updateViewport();
     mediaQuery.addEventListener('change', updateViewport);
     return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
+
+  useEffect(() => {
+    let frame = 0;
+    let observedHeader: HTMLElement | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    const updatePosition = () => {
+      const header = document.querySelector<HTMLElement>(
+        '.dashboard-header, .admin-console main > div > div:first-child',
+      );
+      if (!header) return;
+      if (header !== observedHeader) {
+        resizeObserver?.disconnect();
+        observedHeader = header;
+        resizeObserver?.observe(header);
+      }
+
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        setMobileTop(Math.ceil(header.getBoundingClientRect().bottom + 12));
+      });
+    };
+
+    resizeObserver = new ResizeObserver(updatePosition);
+    const mutationObserver = new MutationObserver(updatePosition);
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, { passive: true });
+    updatePosition();
+
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver.disconnect();
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition);
+      window.cancelAnimationFrame(frame);
+    };
   }, []);
 
   useEffect(() => {
@@ -50,7 +88,8 @@ export function ToastContainer() {
     <div
       aria-live="polite"
       aria-label="Notifications"
-      className="pointer-events-none fixed inset-x-3 top-3 z-[9999] mx-auto flex w-auto max-w-[24rem] flex-col gap-2 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-5 sm:mx-0 sm:w-[24rem] sm:gap-2.5"
+      style={isMobile ? { top: `${mobileTop}px` } : undefined}
+      className="pointer-events-none fixed inset-x-3 top-3 z-[9999] mx-auto flex w-auto max-w-[24rem] flex-col gap-2 sm:inset-x-auto sm:top-auto sm:bottom-5 sm:right-24 sm:mx-0 sm:w-[24rem] sm:gap-2.5"
     >
       {toasts.length >= 2 && !isMobile ? (
         <div className="flex justify-end">

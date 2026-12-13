@@ -143,7 +143,7 @@ export default function GameweeksPage({ initialGameweeks }: { initialGameweeks: 
 
         <div className="flex flex-wrap items-center gap-3">
           <Link
-            href="/gameweeks/planner"
+            href={activeGameweek ? `/gameweeks/planner?gameweekId=${activeGameweek.id}` : '/gameweeks/planner'}
             className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-sm font-medium text-cyan-800 dark:text-cyan-200 transition hover:border-cyan-400 hover:bg-cyan-500/15"
           >
             My Squad Planner
@@ -157,7 +157,7 @@ export default function GameweeksPage({ initialGameweeks }: { initialGameweeks: 
               <Link href="/season-recap" className="rounded-lg px-3 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]">
                 Season Recap
               </Link>
-              <Link href="/lineups" className="rounded-lg px-3 py-2 text-sm text-amber-700 hover:bg-[var(--surface-raised)] dark:text-amber-300">
+              <Link href={activeGameweek ? `/lineups?gameweekId=${activeGameweek.id}` : '/lineups'} className="rounded-lg px-3 py-2 text-sm text-amber-700 hover:bg-[var(--surface-raised)] dark:text-amber-300">
                 Edit Lineup
               </Link>
               <Link href="/transfers" className="gameweeks-transfer-link rounded-lg px-3 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]">
@@ -180,7 +180,7 @@ export default function GameweeksPage({ initialGameweeks }: { initialGameweeks: 
             Season Recap
           </Link>
           <Link
-            href="/lineups"
+            href={activeGameweek ? `/lineups?gameweekId=${activeGameweek.id}` : '/lineups'}
             className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-medium text-amber-300 transition hover:border-amber-400 hover:bg-amber-500/15 md:hidden xl:inline-flex"
           >
             Edit Lineup

@@ -69,6 +69,9 @@ export default function AdminScoringPage() {
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [ruleValueDrafts, setRuleValueDrafts] = useState<Record<number, string>>({});
+  const [ruleUpdateErrors, setRuleUpdateErrors] = useState<Record<number, string>>({});
+  const [updatingRuleIds, setUpdatingRuleIds] = useState<Set<number>>(new Set());
   const [balanceReport, setBalanceReport] = useState<BalanceReport | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [historicalReport, setHistoricalReport] = useState<HistoricalReport | null>(null);
@@ -135,7 +138,6 @@ export default function AdminScoringPage() {
 
   useEffect(() => {
     // This mount effect fetches remote scoring rules and updates loading state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadRulesOnMount();
   }, []);
 
@@ -159,13 +161,20 @@ export default function AdminScoringPage() {
   };
 
   const handleUpdateRule = async (ruleId: number, field: 'value' | 'is_enabled', value: number | boolean) => {
+    setUpdatingRuleIds((current) => new Set(current).add(ruleId));
+    setRuleUpdateErrors((current) => {
+      const next = { ...current };
+      delete next[ruleId];
+      return next;
+    });
     try {
       const res = await fetchWithAuth(`/api/admin/scoring/rules/${ruleId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [field]: value })
       });
-      if (!res.ok) throw new Error('Failed to update rule');
+      const data = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) throw new Error(data?.error || 'Failed to update rule');
       
       // Update local state instead of full refetch for better UX
       setRuleVersions(prev => prev.map(v => {
@@ -175,9 +184,45 @@ export default function AdminScoringPage() {
           rules: v.rules.map((rule) => rule.id === ruleId ? { ...rule, [field]: value } : rule)
         };
       }));
+      if (field === 'value') {
+        setRuleValueDrafts((current) => {
+          const next = { ...current };
+          delete next[ruleId];
+          return next;
+        });
+      }
     } catch (err: unknown) {
-      setError(getErrorMessage(err, 'Failed to update rule'));
+      setRuleUpdateErrors((current) => ({
+        ...current,
+        [ruleId]: getErrorMessage(err, 'Failed to update rule'),
+      }));
+    } finally {
+      setUpdatingRuleIds((current) => {
+        const next = new Set(current);
+        next.delete(ruleId);
+        return next;
+      });
     }
+  };
+
+  const saveRuleValue = (rule: ScoringRule) => {
+    const rawValue = ruleValueDrafts[rule.id];
+    if (rawValue === undefined) return;
+    if (rawValue.trim() === '' || !Number.isFinite(Number(rawValue))) {
+      setRuleUpdateErrors((current) => ({ ...current, [rule.id]: 'Enter a valid numeric value.' }));
+      return;
+    }
+
+    const value = Number(rawValue);
+    if (value === rule.value) {
+      setRuleValueDrafts((current) => {
+        const next = { ...current };
+        delete next[rule.id];
+        return next;
+      });
+      return;
+    }
+    void handleUpdateRule(rule.id, 'value', value);
   };
 
   const handlePublish = async () => {
@@ -507,8 +552,8 @@ export default function AdminScoringPage() {
               No scoring rule versions found. Create a draft to get started.
             </div>
           ) : currentVersionData && (
-            <div className="bg-slate-900 rounded-lg border border-slate-700 overflow-hidden">
-              <table className="min-w-full divide-y divide-slate-800">
+            <div className="bg-slate-900 rounded-lg border border-slate-700 overflow-x-auto">
+              <table className="min-w-[32rem] w-full divide-y divide-slate-800">
                 <thead className="bg-slate-800/50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">Rule</th>
@@ -522,14 +567,34 @@ export default function AdminScoringPage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-white">{rule.rule_name}</div>
                         <div className="text-xs text-slate-500 font-mono">{rule.rule_key}</div>
+                        {ruleUpdateErrors[rule.id] && (
+                          <p id={`scoring-rule-error-${rule.id}`} role="alert" className="mt-1 max-w-48 text-xs text-red-300">
+                            {ruleUpdateErrors[rule.id]}
+                          </p>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {isDraft ? (
                           <input 
                             type="number"
                             step="0.0001"
-                            value={rule.value}
-                            onChange={(e) => handleUpdateRule(rule.id, 'value', parseFloat(e.target.value))}
+                            value={ruleValueDrafts[rule.id] ?? String(rule.value)}
+                            onChange={(e) => {
+                              setRuleValueDrafts((current) => ({ ...current, [rule.id]: e.target.value }));
+                              setRuleUpdateErrors((current) => {
+                                const next = { ...current };
+                                delete next[rule.id];
+                                return next;
+                              });
+                            }}
+                            onBlur={() => saveRuleValue(rule)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') event.currentTarget.blur();
+                            }}
+                            aria-label={`Rule value: ${rule.rule_name}`}
+                            aria-invalid={Boolean(ruleUpdateErrors[rule.id])}
+                            aria-describedby={ruleUpdateErrors[rule.id] ? `scoring-rule-error-${rule.id}` : undefined}
+                            disabled={updatingRuleIds.has(rule.id)}
                             className="bg-slate-800 border border-slate-600 rounded px-2 py-1 text-sm text-white w-24 focus:border-blue-500 focus:outline-none"
                           />
                         ) : (
@@ -540,6 +605,8 @@ export default function AdminScoringPage() {
                         {isDraft ? (
                           <button
                             onClick={() => handleUpdateRule(rule.id, 'is_enabled', !rule.is_enabled)}
+                            disabled={updatingRuleIds.has(rule.id)}
+                            aria-label={`Toggle ${rule.rule_name} scoring rule`}
                             className={`px-3 py-1 rounded-full text-xs font-medium ${
                               rule.is_enabled ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800' : 'bg-slate-800 text-slate-400 border border-slate-700'
                             }`}

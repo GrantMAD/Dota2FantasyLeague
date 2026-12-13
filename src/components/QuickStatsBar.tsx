@@ -8,9 +8,11 @@ import type { QuickStats } from './header-types';
 export const QuickStatsBar = memo(function QuickStatsBar({
   quickStats,
   isPremium = false,
+  hideGameweek = false,
 }: {
   quickStats: QuickStats | null;
   isPremium?: boolean;
+  hideGameweek?: boolean;
 }) {
   const [currentTime, setCurrentTime] = useState(0);
 
@@ -46,7 +48,7 @@ export const QuickStatsBar = memo(function QuickStatsBar({
 
   return (
     <div className="hidden items-center gap-2 xl:flex">
-      {gw && (
+      {gw && !hideGameweek && (
         <div className="relative group">
           <Link
             href="/gameweeks"

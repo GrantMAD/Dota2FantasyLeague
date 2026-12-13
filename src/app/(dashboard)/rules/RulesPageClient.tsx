@@ -317,7 +317,7 @@ export default function RulesPage() {
 
       {/* Modern Rounded Pill Sticky Navigation */}
       <nav
-        className="rules-nav sticky top-3 z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 p-2 shadow-xl backdrop-blur-md"
+        className="rules-nav no-scrollbar sticky top-3 z-30 flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 p-2 shadow-xl backdrop-blur-md sm:flex-wrap sm:overflow-visible"
         aria-label="Rules sections"
         hidden={!visibleSections.length}
       >
@@ -328,7 +328,7 @@ export default function RulesPage() {
               key={section.id}
               href={`#${section.id}`}
               onClick={() => openSection(section.id)}
-              className="rules-nav-link inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] transition-all hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+              className="rules-nav-link inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)] transition-all hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
             >
               <Icon className="rules-nav-icon h-3.5 w-3.5 text-amber-500" />
               {section.label}

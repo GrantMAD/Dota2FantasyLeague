@@ -234,6 +234,52 @@ test.describe('manager fantasy workflows', () => {
     expect(contextRequests).toBeGreaterThanOrEqual(2);
   });
 
+  test('keeps mobile pitch support slots in bounds and labels the suggested lineup preview', async ({ page }) => {
+    await installFallbackRoutes(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.route('**/api/fantasy/context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...lineupContext(), lineup: [], ownedPlayers: players.slice(0, 8) }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/squads');
+
+    await expect(page.getByText('5/5 · Suggested preview')).toBeVisible();
+    const supportLane = page.getByTestId('squad-pitch-support-lane');
+    const supportSlots = supportLane.locator(':scope > *');
+    await expect(supportSlots).toHaveCount(2);
+    const firstSlot = await supportSlots.nth(0).boundingBox();
+    const secondSlot = await supportSlots.nth(1).boundingBox();
+    expect(firstSlot).not.toBeNull();
+    expect(secondSlot).not.toBeNull();
+    expect((firstSlot?.y ?? 0) + (firstSlot?.height ?? 0)).toBeLessThanOrEqual(secondSlot?.y ?? 0);
+    expect(await supportLane.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  });
+
+  test('shows the actual number of starters for an incomplete saved lineup', async ({ page }) => {
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...lineupContext(),
+          lineup: [
+            { slot: 'carry', player_id: 1, is_starter: true, is_captain: false, is_vice_captain: false },
+            { slot: 'mid', player_id: 2, is_starter: true, is_captain: false, is_vice_captain: false },
+          ],
+        }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/squads');
+
+    await expect(page.getByText('2/5 Starters on Pitch')).toBeVisible();
+  });
+
   test('retries planner context failures without presenting a zero-player squad', async ({ page }) => {
     let contextRequests = 0;
     await installFallbackRoutes(page);
@@ -262,6 +308,144 @@ test.describe('manager fantasy workflows', () => {
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(page.getByText('0 players')).toBeVisible();
     expect(contextRequests).toBeGreaterThanOrEqual(3);
+  });
+
+  test('keeps the selected gameweek through squad, planner, and lineup navigation', async ({ page }) => {
+    const requestedContextIds: string[] = [];
+    const requestedFixtureUrls: string[] = [];
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/context*', async (route) => {
+      const requestedGameweekId = new URL(route.request().url()).searchParams.get('gameweekId') ?? '';
+      requestedContextIds.push(requestedGameweekId);
+      const gameweekId = Number(requestedGameweekId) || 12;
+      const context = lineupContext(false, gameweekId);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...context,
+          ownedPlayers: context.ownedPlayers.map((player, index) => ({
+            ...player,
+            professional_teams: {
+              ...player.professional_teams,
+              id: 10 + index,
+              slug: `team-${10 + index}`,
+            },
+          })),
+        }),
+      });
+    });
+    await page.route('**/api/matches?*', async (route) => {
+      requestedFixtureUrls.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ matches: [], pagination: { totalPages: 1 } }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/squads');
+    const squadLineupLink = page.getByRole('link', { name: 'Edit Lineup' });
+    await expect(squadLineupLink).toHaveAttribute('href', '/lineups?gameweekId=12');
+    await squadLineupLink.click();
+    await expect(page.locator('#lineup-gameweek')).toHaveValue('12');
+
+    await page.goto('/gameweeks/planner?gameweekId=13');
+    await expect(page.getByRole('heading', { name: 'Gameweek 13' })).toBeVisible();
+    await expect(page.getByText('No upcoming fixtures')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Set lineup' })).toHaveAttribute('href', '/lineups?gameweekId=13');
+    expect(requestedContextIds.slice(-1)[0]).toBe('13');
+    expect(requestedFixtureUrls).toEqual(
+      expect.arrayContaining([expect.stringContaining('gameweekId=13')]),
+    );
+
+    await page.getByRole('link', { name: 'Set lineup' }).click();
+    await expect(page.locator('#lineup-gameweek')).toHaveValue('13');
+    expect(requestedContextIds.slice(-1)[0]).toBe('13');
+  });
+
+  test('shows gameweek numbers and unavailable status correctly in player detail modals', async ({ page }) => {
+    const detailFor = (player: Player) => ({
+      ...player,
+      availability_status: 'injured',
+      performances: [{
+        id: 101,
+        gameweek_id: 42,
+        gameweeks: { gameweek_number: 2 },
+        kills: 4,
+        deaths: 1,
+        assists: 6,
+        gold_per_minute: 500,
+        experience_per_minute: 600,
+        fantasy_points_breakdown: { total_points: 8 },
+      }],
+    });
+    await installFallbackRoutes(page);
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.route('**/api/fantasy/context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...lineupContext(), lineup: [], ownedPlayers: players.slice(0, 8) }),
+      });
+    });
+    await page.route('**/api/players/1', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ player: detailFor(players[0]) }),
+      });
+    });
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: players.slice(0, 8).map((player) => player.id),
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      const url = new URL(route.request().url());
+      const data = url.searchParams.has('ids') ? players.slice(0, 8) : players;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data, total: data.length }),
+      });
+    });
+    await page.route('**/api/players/9', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ player: detailFor(players[8]) }),
+      });
+    });
+    await signIn(page);
+
+    await page.goto('/squads');
+    await page.getByRole('button', { name: /Carry One/ }).click();
+    const squadDialog = page.getByRole('dialog', { name: 'Carry One' });
+    await expect(squadDialog.getByText('injured', { exact: true })).toHaveClass(/text-rose-700/);
+    await expect(squadDialog.getByText('GW 2', { exact: true })).toBeVisible();
+    await expect(squadDialog.getByText('GW 42', { exact: true })).toHaveCount(0);
+
+    await page.goto('/transfers');
+    await page.getByRole('button', { name: 'View New Carry details' }).click();
+    const transferDialog = page.getByRole('dialog', { name: 'New Carry' });
+    const transferStatus = transferDialog.getByText('injured', { exact: true }).first();
+    await expect(transferStatus).toHaveClass(/text-rose-700/);
+    await expect(transferDialog.getByText('GW 2', { exact: true })).toBeVisible();
+    await expect(transferDialog.getByText('GW 42', { exact: true })).toHaveCount(0);
+    const historyTable = transferDialog.getByRole('table');
+    const historyScroller = historyTable.locator('xpath=..');
+    await expect(historyScroller).toHaveClass(/overflow-x-auto/);
+    expect(await historyScroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   });
 
   test('blocks transfer actions on context failure and retries only transfer context', async ({ page }) => {
@@ -618,6 +802,7 @@ test.describe('manager fantasy workflows', () => {
   test('completes a role-matched player transfer and updates the budget and transfer count', async ({ page }) => {
     let transferRequest: { fantasySeasonId?: number; transfersIn?: number[]; transfersOut?: number[] } | null = null;
     let ownedDetailsResolved = false;
+    await page.setViewportSize({ width: 390, height: 844 });
     await installFallbackRoutes(page);
     await page.route('**/api/fantasy/transfer-context', async (route) => {
       await route.fulfill({
@@ -660,6 +845,9 @@ test.describe('manager fantasy workflows', () => {
     const ownedCarryRow = page.getByRole('row').filter({ hasText: 'Carry One' });
     await newCarryRow.getByTitle('Select to buy').click();
     await ownedCarryRow.getByTitle('In your squad').click();
+    const mobileActions = page.getByRole('region', { name: 'Mobile transfer actions' });
+    await expect(mobileActions).toBeVisible();
+    await expect(mobileActions.getByRole('button', { name: 'Confirm Transfer' })).toBeEnabled();
     await page.getByRole('button', { name: 'Confirm Transfer' }).click();
 
     await expect(page.getByText('Transfer Complete')).toBeVisible();

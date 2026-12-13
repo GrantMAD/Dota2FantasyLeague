@@ -299,11 +299,11 @@ export default function AdminGameweeksPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end sm:gap-3">
                   {/* Details toggle */}
                   <button
                     onClick={() => toggleDetails(gameweek)}
-                    className="flex w-32 items-center justify-center gap-2 rounded border border-gray-600 px-3 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700"
+                    className="flex w-32 shrink-0 items-center justify-center gap-2 rounded border border-gray-600 px-3 py-2 text-sm font-medium text-gray-300 hover:bg-gray-700"
                   >
                     {isLoadingDetails
                       ? <RefreshCw className="h-4 w-4 animate-spin" />
@@ -321,7 +321,7 @@ export default function AdminGameweeksPage() {
                     <button
                       onClick={() => setPendingTransition({ gameweek, status: 'closed' })}
                       disabled={cycling === gameweek.id}
-                      className="rounded border border-red-500/40 px-4 py-2 font-medium text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+                      className="shrink-0 rounded border border-red-500/40 px-4 py-2 font-medium text-red-300 hover:bg-red-500/10 disabled:opacity-50"
                     >
                       Close
                     </button>
@@ -334,7 +334,7 @@ export default function AdminGameweeksPage() {
                       })
                     }
                     disabled={cycling === gameweek.id}
-                    className="flex w-44 items-center justify-center gap-2 rounded bg-amber-500/20 px-4 py-2 font-medium text-amber-400 hover:bg-amber-500/30 disabled:opacity-50"
+                    className="flex w-44 shrink-0 items-center justify-center gap-2 rounded bg-amber-500/20 px-4 py-2 font-medium text-amber-400 hover:bg-amber-500/30 disabled:opacity-50"
                   >
                     <RefreshCw className={`h-4 w-4 shrink-0 ${cycling === gameweek.id ? 'animate-spin' : ''}`} />
                     {cycling === gameweek.id ? 'Saving…' : NEXT_LABEL[gameweek.dbStatus]}
@@ -410,18 +410,18 @@ export default function AdminGameweeksPage() {
                                 className="flex flex-col gap-2 rounded p-3 text-sm md:flex-row md:items-center md:justify-between"
                                 style={{ background: 'var(--surface-raised)', border: '1px solid var(--border)' }}
                               >
-                                <div className="flex items-center gap-3">
+                                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
                                   <Hash className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
                                   <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>{match.id}</span>
-                                  <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                                  <span className="min-w-0 break-words font-medium" style={{ color: 'var(--text-primary)' }}>
                                     {match.professional_teams?.name ?? `Team ${match.radiant_team_id}`}
                                   </span>
                                   <span style={{ color: 'var(--text-muted)' }}>vs</span>
-                                  <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                                  <span className="min-w-0 break-words font-medium" style={{ color: 'var(--text-primary)' }}>
                                     {match.dire_team?.name ?? `Team ${match.dire_team_id}`}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-4">
+                                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                                   {match.scheduled_at && (
                                     <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
                                       <Clock className="h-3 w-3" />

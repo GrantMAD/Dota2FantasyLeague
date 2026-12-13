@@ -411,6 +411,9 @@ function TransfersPageContent() {
     return role as StarterRole;
   };
 
+  // Building mode: squad is below max size
+  const isBuilding = ownedPlayerIds.length < SQUAD_MAX_SIZE;
+
   const selectedPlayerInDetails = players.find((player) => player.id === selectedPlayerIn) ||
     (quickAddPlayer?.id === selectedPlayerIn ? quickAddPlayer : undefined);
   const selectedPlayerOutDetails = players.find((player) => player.id === selectedPlayerOut) || (selectedPlayerOut ? ownedPlayersMap.get(selectedPlayerOut) : null);
@@ -429,6 +432,10 @@ function TransfersPageContent() {
     Number.isFinite(incomingPlayerPrice)
       ? budget + outgoingPlayerCost - incomingPlayerPrice
       : null;
+  const insufficientBank = selectedTransferBudgetAfter !== null && selectedTransferBudgetAfter < 0;
+  const hasMobileActionBar = isBuilding
+    ? buildingSelections.size > 0
+    : selectedPlayerIn !== null || selectedPlayerOut !== null;
   const outgoingRecentForm = selectedPlayerOutDetails?.recent_points;
   const incomingRecentForm = selectedPlayerInDetails?.recent_points;
   const selectedRecentFormDelta =
@@ -458,9 +465,6 @@ function TransfersPageContent() {
       setSelectedPlayerIn(selectedPlayerIn === playerId ? null : playerId);
     }
   };
-
-  // Building mode: squad is below max size
-  const isBuilding = ownedPlayerIds.length < SQUAD_MAX_SIZE;
 
   // Derive role slots from both already-owned squad players AND building selections.
   // Owned players take precedence in starter slots.
@@ -895,7 +899,7 @@ function TransfersPageContent() {
         />
       ) : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+      <div className={`grid grid-cols-1 gap-8 lg:grid-cols-4 ${hasMobileActionBar ? 'pb-28 lg:pb-0' : ''}`}>
         <TransferSquadPanel
           isBuilding={isBuilding}
           ownedPlayerIds={ownedPlayerIds}
@@ -966,6 +970,85 @@ function TransfersPageContent() {
           onPlayerAction={handlePlayerAction}
         />
       </div>
+
+      {hasMobileActionBar && (
+        <div
+          role="region"
+          aria-label="Mobile transfer actions"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur-md lg:hidden"
+        >
+          {isBuilding ? (
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-[var(--text-primary)]">
+                  {totalSelected} selected · ${selectionCost.toFixed(1)}M
+                </p>
+                <p className="truncate text-[10px] text-[var(--text-muted)]">
+                  {spotsRemaining} squad spot{spotsRemaining === 1 ? '' : 's'} remaining
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void submitAddToSquad()}
+                disabled={actionLoading || buildingSelections.size === 0}
+                className="min-h-11 shrink-0 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-bold text-white shadow-md transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {actionLoading ? 'Adding…' : `Add ${totalSelected} player${totalSelected === 1 ? '' : 's'}`}
+              </button>
+            </div>
+          ) : (
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[var(--text-primary)]">Trade review</p>
+                <p className="truncate text-[10px] text-[var(--text-secondary)]">
+                  {selectedPlayerInDetails
+                    ? `In: ${selectedPlayerInDetails.in_game_name || selectedPlayerInDetails.name}`
+                    : 'Choose a player in'}
+                  {' · '}
+                  {selectedPlayerOutDetails
+                    ? `Out: ${selectedPlayerOutDetails.in_game_name || selectedPlayerOutDetails.name}`
+                    : 'Choose a player out'}
+                </p>
+                <p className={`truncate text-[10px] ${
+                  insufficientBank || (selectedPlayerIn !== null && selectedPlayerOut !== null && !rolesMatch)
+                    ? 'text-rose-700 dark:text-rose-300'
+                    : 'text-[var(--text-muted)]'
+                }`}>
+                  {selectedTransferBudgetAfter !== null
+                    ? `Bank after $${selectedTransferBudgetAfter.toFixed(1)}M`
+                    : 'Bank after —'}
+                  {' · '}
+                  {selectedPlayerIn !== null && selectedPlayerOut !== null
+                    ? !rolesMatch
+                      ? 'Role mismatch'
+                      : `${Math.max(0, 1 - freeTransfers) * 4}-point hit`
+                    : `${freeTransfers} free transfer${freeTransfers === 1 ? '' : 's'} available`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void submitTransfer()}
+                disabled={
+                  actionLoading ||
+                  selectedPlayerIn === null ||
+                  selectedPlayerOut === null ||
+                  !rolesMatch ||
+                  insufficientBank
+                }
+                className="min-h-11 shrink-0 rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-bold text-white shadow-md transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {actionLoading
+                  ? 'Processing…'
+                  : insufficientBank
+                    ? 'Insufficient bank'
+                    : selectedPlayerIn !== null && selectedPlayerOut !== null && !rolesMatch
+                      ? 'Role mismatch'
+                      : 'Confirm Transfer'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {modalPlayer && (
         <TransferPlayerDetailsModal

@@ -534,6 +534,8 @@ export function DashboardWhatsNew({ whatsNew }: DashboardWhatsNewProps) {
       {/* ── ROW 1: Dedicated Gameweek Command Banner ── */}
       {gameweek && (
         <div
+          data-guide="dashboard-gameweek"
+          data-tour="dashboard-gameweek"
           className="relative overflow-hidden rounded-2xl p-4 sm:p-5 transition-all"
           style={{
             background: 'var(--surface)',

@@ -2,7 +2,7 @@
 
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { Crown, Medal, RefreshCw, Star } from 'lucide-react';
 import { DataFreshnessBadge } from '@/components/DataFreshnessBadge';
@@ -87,7 +87,9 @@ type LeaderboardPageProps = {
 };
 
 export default function LeaderboardPageClient({ initialData }: LeaderboardPageProps) {
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const managerId = searchParams.get('managerId');
   const initialPage = Number(searchParams.get('page'));
   const initialCountry = searchParams.get('country')?.toUpperCase() ?? '';
   const initialSeason = searchParams.get('season') ?? '';
@@ -116,6 +118,7 @@ export default function LeaderboardPageClient({ initialData }: LeaderboardPagePr
   const [managerDetails, setManagerDetails] = useState<ManagerDetails | null>(null);
   const [managerDetailsLoading, setManagerDetailsLoading] = useState(false);
   const [managerDetailsError, setManagerDetailsError] = useState<string | null>(null);
+  const [managerLinkError, setManagerLinkError] = useState<string | null>(null);
   const managerRequestId = useRef(0);
   const initialPositionLoaded = useRef(false);
 
@@ -288,6 +291,46 @@ export default function LeaderboardPageClient({ initialData }: LeaderboardPagePr
     await loadManagerDetails(fantasySeasonId);
   }, [loadManagerDetails]);
 
+  useEffect(() => {
+    if (!managerId) return;
+    const requestedId = managerId;
+    const controller = new AbortController();
+    let disposed = false;
+
+    async function openLinkedManager() {
+      try {
+        const response = await fetchWithAuth(
+          `/api/leaderboard?managerId=${encodeURIComponent(requestedId)}`,
+          { signal: controller.signal },
+        );
+        const payload = await response.json() as { managerEntry?: LeaderboardEntry | null; error?: string };
+        if (!response.ok) throw new Error(payload.error || 'Unable to find this manager.');
+        if (!payload.managerEntry) throw new Error('This manager does not have a leaderboard entry.');
+        if (!disposed) {
+          setManagerLinkError(null);
+          await openManagerDetails(payload.managerEntry);
+        }
+      } catch (error) {
+        if (!disposed && !(error instanceof DOMException && error.name === 'AbortError')) {
+          setManagerLinkError(error instanceof Error ? error.message : 'Unable to find this manager.');
+        }
+      } finally {
+        if (!disposed) {
+          const params = new URLSearchParams(window.location.search);
+          params.delete('managerId');
+          const query = params.toString();
+          router.replace(query ? `/leaderboard?${query}` : '/leaderboard', { scroll: false });
+        }
+      }
+    }
+
+    void openLinkedManager();
+    return () => {
+      disposed = true;
+      controller.abort();
+    };
+  }, [managerId, openManagerDetails, router]);
+
   const closeManagerDetails = () => {
     managerRequestId.current += 1;
     setSelectedUser(null);
@@ -450,6 +493,11 @@ export default function LeaderboardPageClient({ initialData }: LeaderboardPagePr
       {error && (
         <div className="bg-red-900/50 border border-red-500/50 text-red-200 px-4 py-3 rounded-lg mb-8 text-sm">
           {error}
+        </div>
+      )}
+      {managerLinkError && (
+        <div role="alert" className="mb-8 rounded-lg border border-red-500/50 bg-red-900/50 px-4 py-3 text-sm text-red-200">
+          {managerLinkError}
         </div>
       )}
 
@@ -624,7 +672,99 @@ export default function LeaderboardPageClient({ initialData }: LeaderboardPagePr
       )}
 
       <div data-tour="leaderboard-table" className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
-         <div className="overflow-x-auto">
+         <div data-testid="leaderboard-mobile-list" className="divide-y divide-[var(--border)] md:hidden">
+            {loading ? (
+               [1, 2, 3].map((row) => (
+                  <div key={`leaderboard-mobile-skeleton-${row}`} className="animate-pulse p-4">
+                     <div className="h-20 rounded-xl bg-[var(--surface-raised)]" />
+                  </div>
+               ))
+            ) : entries.length === 0 ? (
+               <p className="p-6 text-center text-sm text-[var(--text-muted)]">No rankings found for the selected criteria.</p>
+            ) : entries.map((entry) => {
+               const team = entry.fantasy_teams;
+               const profile = team?.profiles;
+               const isTopGameweekScorer = entry.id === topGameweekScorer?.id;
+               const managerName = profile?.display_name || profile?.username || 'Anonymous Manager';
+               const isCurrentUser = Boolean(currentUserId && team?.user_id === currentUserId);
+               const countryFlag = getCountryFlag(profile?.country_code);
+               return (
+                  <article key={entry.id} data-testid="leaderboard-mobile-card" className="p-3">
+                     <button
+                        type="button"
+                        onClick={() => void openManagerDetails(entry)}
+                        aria-label={`View ${managerName}'s manager details`}
+                        className={`w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                           isCurrentUser
+                              ? 'border-teal-500/40 bg-teal-500/10'
+                              : isTopGameweekScorer
+                                 ? 'border-amber-500/40 bg-amber-500/10'
+                                 : 'border-[var(--border)] bg-[var(--surface-raised)]'
+                        }`}
+                     >
+                        <div className="flex items-start gap-3">
+                           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                              entry.rank === 1 ? 'bg-yellow-500 text-yellow-950' :
+                              entry.rank === 2 ? 'bg-slate-300 text-slate-800' :
+                              entry.rank === 3 ? 'bg-amber-700 text-amber-100' :
+                              isCurrentUser ? 'bg-teal-500/20 text-teal-700 dark:text-teal-300' :
+                              'bg-[var(--surface-muted)] text-[var(--text-secondary)]'
+                           }`}>
+                              {entry.rank}
+                           </span>
+                           <span className="flex min-w-0 flex-1 items-center gap-3">
+                              <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]">
+                                 {profile?.avatar_url ? (
+                                    <Image
+                                       src={profile.avatar_url}
+                                       alt=""
+                                       width={40}
+                                       height={40}
+                                       unoptimized={!canOptimizeImage(profile.avatar_url)}
+                                       className="h-full w-full object-cover"
+                                    />
+                                 ) : (
+                                    <span className="font-bold text-[var(--text-secondary)]">
+                                       {team?.name?.substring(0, 1).toUpperCase() || '?'}
+                                    </span>
+                                 )}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                 <span className="flex flex-wrap items-center gap-1.5">
+                                    <span className="truncate text-sm font-bold text-[var(--text-primary)]">{team?.name || 'Unknown Team'}</span>
+                                    {isCurrentUser && <span className="rounded-full bg-teal-500/15 px-2 py-0.5 text-[9px] font-bold uppercase text-teal-700 dark:text-teal-300">You</span>}
+                                    {entry.is_pinned && <span className="text-[9px] text-[var(--text-muted)]">Pinned</span>}
+                                 </span>
+                                 <span className="mt-1 block truncate text-xs text-[var(--text-secondary)]">
+                                    {countryFlag && <span className="mr-1" role="img" aria-label={profile?.country || 'Country'}>{countryFlag}</span>}
+                                    {managerName}
+                                 </span>
+                              </span>
+                           </span>
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                           <span className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2">
+                              <span className="block text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Gameweek points</span>
+                              <span className={`mt-1 block font-mono text-lg font-bold ${isTopGameweekScorer ? 'text-amber-700 dark:text-amber-300' : 'text-[var(--text-secondary)]'}`}>
+                                 {entry.gameweek_points || 0}
+                              </span>
+                           </span>
+                           <span className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-right">
+                              <span className="block text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Total points</span>
+                              <span className={`mt-1 block font-mono text-lg font-bold ${isCurrentUser ? 'text-teal-700 dark:text-teal-300' : 'text-amber-700 dark:text-amber-400'}`}>
+                                 {entry.total_points || 0}
+                              </span>
+                           </span>
+                        </div>
+                        <span className="mt-2 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                           Rank change {renderRankChange(entry.rank, entry.previous_rank)}
+                        </span>
+                     </button>
+                  </article>
+               );
+            })}
+         </div>
+         <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left border-collapse min-w-150">
                <thead>
                   <tr className="border-b border-[var(--border)] bg-[var(--surface-raised)] text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
@@ -777,14 +917,14 @@ export default function LeaderboardPageClient({ initialData }: LeaderboardPagePr
          
          {/* Pagination */}
          {!loading && entries.length > 0 && (
-            <div className="flex items-center justify-between border-t border-[var(--border)] bg-[var(--surface-raised)] px-6 py-4">
+            <div className="flex flex-col gap-3 border-t border-[var(--border)] bg-[var(--surface-raised)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                <div className="text-sm text-[var(--text-secondary)]">
                   {entries.some((entry) => !entry.is_pinned)
                     ? `Showing top ${(page - 1) * 50 + 1} to ${(page - 1) * 50 + entries.filter((entry) => !entry.is_pinned).length}`
                     : 'No leaderboard entries on this page.'}
                   {entries.some((entry) => entry.is_pinned) && <span className="ml-2 text-teal-700 dark:text-teal-300">Your rank is pinned below.</span>}
                </div>
-               <div className="flex gap-2">
+               <div className="flex justify-end gap-2">
                   <button 
                      onClick={() => setPage(p => Math.max(1, p - 1))}
                      disabled={page === 1}

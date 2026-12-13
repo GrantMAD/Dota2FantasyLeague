@@ -111,6 +111,7 @@ function DeadlineBanner({ deadline, gameweekNumber }: { deadline: string; gamewe
 
 // ── Main Header ───────────────────────────────────────────────────────────────
 export const Header = memo(function Header() {
+  const pathname = usePathname();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -300,7 +301,7 @@ export const Header = memo(function Header() {
       <header className="dashboard-header sticky top-0 z-40 border-b border-slate-300/80 bg-white/95 backdrop-blur-md dark:border-slate-700/80 dark:bg-slate-900/95">
 
         {/* Deadline urgency banner — DeadlineBanner handles its own time/visibility */}
-        {gw?.deadline && (
+        {pathname !== '/dashboard' && gw?.deadline && (
           <DeadlineBanner deadline={gw.deadline} gameweekNumber={gw.gameweek_number} />
         )}
 
@@ -363,7 +364,11 @@ export const Header = memo(function Header() {
               </button>
 
               {/* Fantasy HUD Pills — now visible from xl instead of 2xl */}
-              <QuickStatsBar quickStats={quickStats} isPremium={isPremiumUser(profile)} />
+              <QuickStatsBar
+                quickStats={quickStats}
+                isPremium={isPremiumUser(profile)}
+                hideGameweek={pathname === '/dashboard'}
+              />
 
               {/* Vertical Divider */}
               <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-700/80 mx-1" />
