@@ -526,14 +526,16 @@ export async function fetchMatches(options: { tournamentLimit?: number } = {}): 
               }
 
               if (!seriesRecord) {
-                const candidateSeries = [...seriesByIdentity.values()].find((series) => {
-                  if (series.gameweek_id !== targetGameweek.id) return false;
-                  if (series.team_a_id === null || series.team_b_id === null) return false;
-                  const recorded = [series.team_a_id, series.team_b_id]
-                    .sort((a, b) => Number(a) - Number(b))
-                    .join(':');
-                  return recorded === teamPair.join(':');
-                });
+                const candidateSeries = [...seriesByIdentity.values()]
+                  .filter((series) => {
+                    if (series.gameweek_id !== targetGameweek.id) return false;
+                    if (series.team_a_id === null || series.team_b_id === null) return false;
+                    const recorded = [series.team_a_id, series.team_b_id]
+                      .sort((a, b) => Number(a) - Number(b))
+                      .join(':');
+                    return recorded === teamPair.join(':');
+                  })
+                  .sort((a, b) => b.id - a.id)[0];
 
                 if (candidateSeries) {
                   if (!providerSeriesId) {
