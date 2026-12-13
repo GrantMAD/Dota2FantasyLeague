@@ -31,6 +31,7 @@ import { LeagueActionModal } from './components/LeagueActionModal';
 import { formatRelativeTime } from '@/lib/format-relative-time';
 import { DataFreshnessBadge } from '@/components/DataFreshnessBadge';
 import { replaceUrlQueryParams } from '@/lib/url-query-state';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 type ActionMode = 'create' | 'join' | null;
 
@@ -108,6 +109,33 @@ function LeaguesPageContent() {
   const activityRequestId = useRef(0);
   const openedRequestedLeagueId = useRef<number | null>(null);
   const requestedLeagueId = Number(searchParams.get('leagueId'));
+  const leagueDetailCloseRef = useRef<HTMLButtonElement>(null);
+  const managerDetailCloseRef = useRef<HTMLButtonElement>(null);
+  const fixtureDetailCloseRef = useRef<HTMLButtonElement>(null);
+  const leagueDetailTriggerRef = useRef<HTMLElement | null>(null);
+  const managerDetailTriggerRef = useRef<HTMLButtonElement>(null);
+  const fixtureDetailTriggerRef = useRef<HTMLButtonElement>(null);
+  const leagueDetailDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: Boolean(selectedLeague) && !selectedUser && !selectedFixture,
+    onClose: () => {
+      activityRequestId.current += 1;
+      setSelectedLeague(null);
+    },
+    initialFocusRef: leagueDetailCloseRef,
+    restoreFocusRef: leagueDetailTriggerRef,
+  });
+  const managerDetailDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: Boolean(selectedUser),
+    onClose: () => setSelectedUser(null),
+    initialFocusRef: managerDetailCloseRef,
+    restoreFocusRef: managerDetailTriggerRef,
+  });
+  const fixtureDetailDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: Boolean(selectedFixture),
+    onClose: () => setSelectedFixture(null),
+    initialFocusRef: fixtureDetailCloseRef,
+    restoreFocusRef: fixtureDetailTriggerRef,
+  });
 
   const loadLeagueActivity = useCallback(async (leagueId: number) => {
     const requestId = ++activityRequestId.current;
@@ -131,7 +159,8 @@ function LeaguesPageContent() {
     }
   }, []);
 
-  const openLeague = useCallback((league: LeagueRecord) => {
+  const openLeague = useCallback((league: LeagueRecord, trigger?: HTMLElement) => {
+    leagueDetailTriggerRef.current = trigger ?? null;
     setSelectedLeague(league);
     void loadLeagueActivity(league.id);
   }, [loadLeagueActivity]);
@@ -382,7 +411,7 @@ function LeaguesPageContent() {
           {heroLeague && (
             <LeagueHero
               league={heroLeague}
-              onOpen={() => openLeague(heroLeague)}
+              onOpen={(trigger) => openLeague(heroLeague, trigger)}
             />
           )}
 
@@ -427,7 +456,7 @@ function LeaguesPageContent() {
                     <LeagueCard
                       key={league.id}
                       league={league}
-                      onClick={() => openLeague(league)}
+                      onClick={(trigger) => openLeague(league, trigger)}
                     />
                   ))}
                 </div>
@@ -489,9 +518,18 @@ function LeaguesPageContent() {
                                       </span>
                                     )}
                                   </span>
-                                  <span className="font-semibold text-white transition-colors group-hover:text-amber-400">
+                                  <button
+                                    type="button"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      managerDetailTriggerRef.current = event.currentTarget;
+                                      setSelectedUser(entry);
+                                    }}
+                                    aria-label={`View ${entry.manager} details`}
+                                    className="rounded-sm text-left font-semibold text-[var(--text-primary)] transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:text-amber-400"
+                                  >
                                     {entry.manager}
-                                  </span>
+                                  </button>
                                 </div>
                               </td>
                               <td className="px-5 py-3.5 text-right font-mono text-[var(--text-secondary)]">{entry.gwPoints ?? 0}</td>
@@ -519,7 +557,10 @@ function LeaguesPageContent() {
                       <button
                         key={`${fixture.leagueId}-${fixture.id}`}
                         type="button"
-                        onClick={() => setSelectedFixture(fixture)}
+                        onClick={(event) => {
+                          fixtureDetailTriggerRef.current = event.currentTarget;
+                          setSelectedFixture(fixture);
+                        }}
                         aria-label={`View ${fixture.home} versus ${fixture.away}, Gameweek ${fixture.gameweekId}, ${fixture.isBye ? 'bye' : fixture.winnerId ? 'final' : 'in progress or pending'}`}
                         className="group w-full cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[var(--surface)] text-left shadow-lg transition-all hover:border-violet-400/60 hover:shadow-violet-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
                       >
@@ -595,7 +636,14 @@ function LeaguesPageContent() {
       {/* ── League Detail Modal ───────────────────────────────────── */}
       {selectedLeague && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl no-scrollbar">
+          <div
+            ref={leagueDetailDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="league-detail-title"
+            tabIndex={-1}
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl no-scrollbar"
+          >
             {/* Header */}
             <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--surface-raised)]/95 p-6 backdrop-blur-sm">
               <div className="flex items-start justify-between gap-4">
@@ -611,13 +659,15 @@ function LeaguesPageContent() {
                       {selectedLeague.privacyLevel}
                     </span>
                   </div>
-                  <h2 className="text-2xl font-black text-[var(--text-primary)]">{selectedLeague.name}</h2>
+                  <h2 id="league-detail-title" className="text-2xl font-black text-[var(--text-primary)]">{selectedLeague.name}</h2>
                   {selectedLeague.description && (
                     <p className="mt-1 text-sm text-[var(--text-secondary)]">{selectedLeague.description}</p>
                   )}
                 </div>
                 <button
+                  ref={leagueDetailCloseRef}
                   type="button"
+                  aria-label="Close league details"
                   onClick={() => {
                     activityRequestId.current += 1;
                     setSelectedLeague(null);
@@ -710,7 +760,20 @@ function LeaguesPageContent() {
                                     #{rank}
                                   </span>
                                 </td>
-                                <td className="px-4 py-3 font-semibold text-[var(--text-primary)] group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors">{p.manager}</td>
+                                <td className="px-4 py-3">
+                                  <button
+                                    type="button"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      managerDetailTriggerRef.current = event.currentTarget;
+                                      setSelectedUser(p);
+                                    }}
+                                    className="rounded-sm text-left font-semibold text-[var(--text-primary)] hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:text-amber-400"
+                                    aria-label={`View ${p.manager} details`}
+                                  >
+                                    {p.manager}
+                                  </button>
+                                </td>
                                 {selectedLeague.type === 'h2h' && (
                                   <td className="px-4 py-3 text-center font-mono text-xs text-[var(--text-secondary)]">{p.wins}W-{p.losses}L-{p.draws}D</td>
                                 )}
@@ -823,7 +886,10 @@ function LeaguesPageContent() {
                         <button
                           key={fixture.id}
                           type="button"
-                          onClick={() => setSelectedFixture({ ...fixture, leagueName: selectedLeague.name })}
+                          onClick={(event) => {
+                            fixtureDetailTriggerRef.current = event.currentTarget;
+                            setSelectedFixture({ ...fixture, leagueName: selectedLeague.name });
+                          }}
                           aria-label={`View ${fixture.home} versus ${fixture.away}, Gameweek ${fixture.gameweekId}, ${fixture.isBye ? 'bye' : fixture.winnerId ? 'final' : 'in progress or pending'}`}
                           className="group w-full cursor-pointer overflow-hidden rounded-2xl border border-violet-500/25 bg-[var(--surface)] text-left shadow-sm transition-all hover:border-violet-400/60 hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
                         >
@@ -889,7 +955,14 @@ function LeaguesPageContent() {
       {/* ── Manager Details Modal ─────────────────────────────────── */}
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 no-scrollbar">
+          <div
+            ref={managerDetailDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="manager-detail-title"
+            tabIndex={-1}
+            className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 no-scrollbar"
+          >
             <div className="border-b border-[var(--border)] pb-5">
               <div className="flex items-center gap-4">
                 <div className="h-14 w-14 rounded-full bg-[var(--surface-muted)] border-2 border-amber-500/50 flex items-center justify-center overflow-hidden shrink-0 shadow-md">
@@ -903,7 +976,7 @@ function LeaguesPageContent() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-2xl font-bold text-[var(--text-primary)]">{selectedUser.manager}</h2>
+                    <h2 id="manager-detail-title" className="text-2xl font-bold text-[var(--text-primary)]">{selectedUser.manager}</h2>
                     {selectedUser.rank && (
                       <span className="rounded-full border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-400">
                         Rank #{selectedUser.rank}
@@ -956,7 +1029,9 @@ function LeaguesPageContent() {
 
             <div className="flex justify-end border-t border-[var(--border)] pt-4">
               <button
+                ref={managerDetailCloseRef}
                 type="button"
+                aria-label="Close manager details"
                 onClick={() => setSelectedUser(null)}
                 className="rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors"
               >
@@ -970,7 +1045,14 @@ function LeaguesPageContent() {
       {/* ── H2H Fixture Detail Modal ──────────────────────────────── */}
       {selectedFixture && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 no-scrollbar">
+          <div
+            ref={fixtureDetailDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fixture-detail-title"
+            tabIndex={-1}
+            className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 no-scrollbar"
+          >
             <div className="border-b border-[var(--border)] pb-4">
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-300 uppercase">
@@ -985,11 +1067,13 @@ function LeaguesPageContent() {
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-bold text-[var(--text-primary)]">Head-to-Head Matchup</h2>
+                  <h2 id="fixture-detail-title" className="text-xl font-bold text-[var(--text-primary)]">Head-to-Head Matchup</h2>
                   {selectedFixture.leagueName && <p className="text-xs text-[var(--text-muted)] mt-0.5">{selectedFixture.leagueName}</p>}
                 </div>
                 <button
+                  ref={fixtureDetailCloseRef}
                   type="button"
+                  aria-label="Close fixture details"
                   onClick={() => setSelectedFixture(null)}
                   className="rounded-xl p-2 text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]"
                 >

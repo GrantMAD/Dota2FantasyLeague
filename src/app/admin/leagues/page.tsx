@@ -1,11 +1,12 @@
 'use client';
 
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Search, Shield, Lock, Globe, X, Trophy,
   Hash, Swords, ChevronRight,
 } from 'lucide-react';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 interface Standing {
   userId: string;
@@ -103,6 +104,12 @@ function formatDate(iso: string) {
 
 // ─── Detail slide-over ───────────────────────────────────────────────────────
 function LeagueDetailPanel({ league, onClose }: { league: AdminLeague; onClose: () => void }) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: true,
+    onClose,
+    initialFocusRef: closeButtonRef,
+  });
   return (
     <>
       {/* Backdrop */}
@@ -112,7 +119,14 @@ function LeagueDetailPanel({ league, onClose }: { league: AdminLeague; onClose: 
       />
 
       {/* Panel */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-xl bg-slate-900 border-l border-slate-700 z-50 flex flex-col shadow-2xl overflow-hidden animate-slide-in">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-league-detail-title"
+        tabIndex={-1}
+        className="fixed right-0 top-0 h-full w-full max-w-xl bg-slate-900 border-l border-slate-700 z-50 flex flex-col shadow-2xl overflow-hidden animate-slide-in"
+      >
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-slate-700 bg-slate-800/60">
           <div className="flex items-center gap-3 min-w-0">
@@ -120,14 +134,16 @@ function LeagueDetailPanel({ league, onClose }: { league: AdminLeague; onClose: 
               <Shield className="w-5 h-5 text-amber-400" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-white truncate">{league.name}</h2>
+              <h2 id="admin-league-detail-title" className="text-lg font-bold text-white truncate">{league.name}</h2>
               {league.description && (
                 <p className="text-xs text-slate-400 mt-0.5 truncate">{league.description}</p>
               )}
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             onClick={onClose}
+            aria-label="Close league details"
             className="ml-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
@@ -453,7 +469,17 @@ export default function AdminLeaguesPage() {
                           <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
                             <Shield className="w-4 h-4 text-amber-400" />
                           </div>
-                          <span className="font-medium text-white text-sm">{league.name}</span>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setSelected(league);
+                            }}
+                            className="rounded-sm text-left text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                            aria-label={`View ${league.name} details`}
+                          >
+                            {league.name}
+                          </button>
                         </div>
                       </td>
                       <td className="px-4 py-3">

@@ -290,9 +290,17 @@ export default function AdminPricingPage() {
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-2">
                             {isSelected && <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />}
-                            <span className={`font-medium ${isSelected ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white'}`}>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedId(player.id);
+                              }}
+                              className={`rounded-sm text-left font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${isSelected ? 'text-amber-600 dark:text-amber-400' : 'text-gray-900 dark:text-white'}`}
+                              aria-label={`View ${player.name} price details`}
+                            >
                               {player.name}
-                            </span>
+                            </button>
                           </div>
                         </td>
                         <td className="px-5 py-3 text-gray-500 dark:text-gray-400 hidden md:table-cell">{player.team}</td>

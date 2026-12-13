@@ -668,6 +668,41 @@ test.describe('manager fantasy workflows', () => {
     expect(transferRequest).toEqual({ fantasySeasonId: 1, transfersIn: [9], transfersOut: [1] });
   });
 
+  test('transfer market sorting is operable by keyboard', async ({ page }) => {
+    await installFallbackRoutes(page);
+    await page.route('**/api/fantasy/transfer-context', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          fantasySeasonId: 1,
+          budget: 20,
+          freeTransfers: 2,
+          wildcardUsed: false,
+          ownedPlayerIds: [],
+          ownedPlayers: [],
+          ownedPlayerCosts: [],
+        }),
+      });
+    });
+    await page.route('**/api/players?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: players, total: players.length }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/transfers');
+
+    const sortByName = page.getByRole('button', { name: /Sort by player name/ });
+    const nameHeader = sortByName.locator('xpath=..');
+    await expect(nameHeader).toHaveAttribute('aria-sort', 'none');
+    await sortByName.focus();
+    await page.keyboard.press('Enter');
+    await expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
+  });
+
   test('loads an off-page Differential Scout player into Trade Review', async ({ page }) => {
     await installFallbackRoutes(page);
     const ownedPlayers = players.slice(0, 8).map((player) => ({

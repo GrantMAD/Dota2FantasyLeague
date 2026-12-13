@@ -1,7 +1,7 @@
 'use client';
 
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   AlertTriangle,
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/components/Toast';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 function formatDateTime(val: string | null | undefined, fallback = '-'): string {
   if (!val) return fallback;
@@ -252,6 +253,12 @@ export default function DataJobsPage() {
   const [runningJobs, setRunningJobs] = useState<Record<string, boolean>>({});
   const [retrying, setRetrying] = useState<string | null>(null);
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
+  const purgeCloseRef = useRef<HTMLButtonElement>(null);
+  const purgeDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: showPurgeConfirm,
+    onClose: () => setShowPurgeConfirm(false),
+    initialFocusRef: purgeCloseRef,
+  });
 
   async function getAuthHeaders(): Promise<Record<string, string>> {
     try {
@@ -1013,10 +1020,17 @@ export default function DataJobsPage() {
       {/* Purge Inactive Data Confirmation Dialog */}
       {showPurgeConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-red-500/40 bg-slate-900 p-6 shadow-2xl">
+          <div
+            ref={purgeDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="purge-confirm-title"
+            tabIndex={-1}
+            className="w-full max-w-md rounded-xl border border-red-500/40 bg-slate-900 p-6 shadow-2xl"
+          >
             <div className="flex items-center gap-3 text-red-400">
               <AlertOctagon className="h-6 w-6" />
-              <h3 className="text-lg font-bold text-white">Confirm Data Purge</h3>
+              <h3 id="purge-confirm-title" className="text-lg font-bold text-white">Confirm Data Purge</h3>
             </div>
             <div className="mt-4 space-y-3 text-xs leading-relaxed text-slate-300">
               <p>
@@ -1033,7 +1047,9 @@ export default function DataJobsPage() {
             </div>
             <div className="mt-6 flex justify-end gap-3">
               <button
+                ref={purgeCloseRef}
                 type="button"
+                aria-label="Cancel data purge"
                 onClick={() => setShowPurgeConfirm(false)}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-700"
               >

@@ -1,9 +1,10 @@
 'use client';
 
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { BarChart3, RefreshCw, CheckCircle, Edit2, ArrowRightLeft } from 'lucide-react';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 
 interface ProfessionalTeam {
@@ -57,6 +58,12 @@ export default function AdminMatchesPage() {
   const [patchingMatchId, setPatchingMatchId] = useState<number | null>(null);
   const [editingBestOfMatchId, setEditingBestOfMatchId] = useState<number | null>(null);
   const [movingMatch, setMovingMatch] = useState<Match | null>(null);
+  const moveMatchCloseRef = useRef<HTMLButtonElement>(null);
+  const moveMatchDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: Boolean(movingMatch),
+    onClose: () => setMovingMatch(null),
+    initialFocusRef: moveMatchCloseRef,
+  });
   const [seriesOptions, setSeriesOptions] = useState<SeriesOption[]>([]);
   const [loadingSeries, setLoadingSeries] = useState(false);
   const [selectedTargetSeriesId, setSelectedTargetSeriesId] = useState<number | null>(null);
@@ -459,14 +466,23 @@ export default function AdminMatchesPage() {
       {/* Move Match to Series Modal */}
       {movingMatch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-slate-900 border border-slate-700 rounded-xl p-6 max-w-lg w-full shadow-2xl space-y-4">
+          <div
+            ref={moveMatchDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="move-match-title"
+            tabIndex={-1}
+            className="bg-slate-900 border border-slate-700 rounded-xl p-6 max-w-lg w-full shadow-2xl space-y-4"
+          >
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+              <h3 id="move-match-title" className="text-lg font-semibold text-white flex items-center gap-2">
                 <ArrowRightLeft className="w-5 h-5 text-amber-400" />
                 Move Match #{movingMatch.id} to Series
               </h3>
               <button
+                ref={moveMatchCloseRef}
                 type="button"
+                aria-label="Close move match dialog"
                 onClick={() => setMovingMatch(null)}
                 className="text-slate-400 hover:text-white text-sm"
               >

@@ -107,16 +107,17 @@ export function SquadPlayerCard({
   if (compact) {
     return (
       <div
-        data-guide={dataGuide}
         role="button"
         tabIndex={0}
+        data-guide={dataGuide}
         onClick={() => onOpenDetails(player.id)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
             onOpenDetails(player.id);
           }
         }}
+        aria-label={`View ${player.in_game_name || player.name} details`}
         className="group flex cursor-pointer items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4 py-2.5 transition hover:border-teal-500/50 hover:bg-[var(--surface-muted)] focus:outline-none focus:ring-2 focus:ring-teal-400"
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -187,16 +188,17 @@ export function SquadPlayerCard({
   // Populated player card - Detailed Pitch Mode
   return (
     <div
-      data-guide={dataGuide}
       role="button"
       tabIndex={0}
+      data-guide={dataGuide}
       onClick={() => onOpenDetails(player.id)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
           onOpenDetails(player.id);
         }
       }}
+      aria-label={`View ${player.in_game_name || player.name} details`}
       className="group relative flex min-h-24 flex-1 cursor-pointer items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface-raised)] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-500/60 hover:bg-[var(--surface-muted)] focus:outline-none focus:ring-2 focus:ring-teal-400"
     >
       <div className="flex items-center gap-4 min-w-0">
@@ -284,17 +286,9 @@ export function SquadPlayerCard({
           <span className="font-mono text-base font-black text-amber-500 dark:text-amber-400">{formatPlayerPrice(player.current_price)}</span>
         </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenDetails(player.id);
-          }}
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-[var(--text-muted)] hover:border-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
-          aria-label="View player details"
-        >
+        <span className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-[var(--text-muted)] transition">
           <Info className="h-4 w-4" />
-        </button>
+        </span>
       </div>
     </div>
   );

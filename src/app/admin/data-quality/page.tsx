@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   AlertCircle,
@@ -23,6 +23,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 interface DataConflict {
   id: string;
@@ -153,6 +154,12 @@ export default function DataQualityPage() {
 
   // Modal state for custom resolution
   const [modalConflict, setModalConflict] = useState<DataConflict | null>(null);
+  const resolutionCloseRef = useRef<HTMLButtonElement>(null);
+  const resolutionDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: Boolean(modalConflict),
+    onClose: () => setModalConflict(null),
+    initialFocusRef: resolutionCloseRef,
+  });
   const [modalChoice, setModalChoice] = useState<'provider_1' | 'provider_2' | 'custom'>('provider_1');
   const [modalCustomValue, setModalCustomValue] = useState<string>('');
   const [modalProvider, setModalProvider] = useState<string>('');
@@ -163,6 +170,12 @@ export default function DataQualityPage() {
   // Bulk ignore state
   const [bulkIgnoring, setBulkIgnoring] = useState<boolean>(false);
   const [showIgnoreAllModal, setShowIgnoreAllModal] = useState<boolean>(false);
+  const ignoreAllCloseRef = useRef<HTMLButtonElement>(null);
+  const ignoreAllDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: showIgnoreAllModal,
+    onClose: () => setShowIgnoreAllModal(false),
+    initialFocusRef: ignoreAllCloseRef,
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -1085,14 +1098,23 @@ export default function DataQualityPage() {
       {/* Custom Resolution Modal */}
       {modalConflict && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-xl border border-gray-700 bg-gray-900 p-6 shadow-2xl">
+          <div
+            ref={resolutionDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="resolve-conflict-title"
+            tabIndex={-1}
+            className="w-full max-w-xl rounded-xl border border-gray-700 bg-gray-900 p-6 shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-gray-700 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <h3 id="resolve-conflict-title" className="text-lg font-bold text-white flex items-center gap-2">
                 <Sliders className="h-5 w-5 text-amber-400" />
                 Resolve Conflict in Database
               </h3>
               <button
+                ref={resolutionCloseRef}
                 onClick={() => setModalConflict(null)}
+                aria-label="Close conflict resolution dialog"
                 className="text-gray-400 hover:text-white"
               >
                 <X className="h-5 w-5" />
@@ -1295,14 +1317,23 @@ export default function DataQualityPage() {
       {/* Ignore All Confirmation Modal */}
       {showIgnoreAllModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-xl border border-gray-700 bg-gray-900 p-6 shadow-2xl">
+          <div
+            ref={ignoreAllDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ignore-all-title"
+            tabIndex={-1}
+            className="w-full max-w-md rounded-xl border border-gray-700 bg-gray-900 p-6 shadow-2xl"
+          >
             <div className="flex items-center justify-between border-b border-gray-700 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <h3 id="ignore-all-title" className="text-base font-bold text-white flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-amber-400" />
                 Resolve All Conflicts (Ignore)
               </h3>
               <button
+                ref={ignoreAllCloseRef}
                 onClick={() => setShowIgnoreAllModal(false)}
+                aria-label="Close ignore-all confirmation"
                 className="text-gray-400 hover:text-white"
               >
                 <X className="h-5 w-5" />

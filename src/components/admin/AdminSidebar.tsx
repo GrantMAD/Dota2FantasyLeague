@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useStoredBooleanFlag } from '@/hooks/useStoredBooleanFlag';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 import {
   Activity,
   AlertCircle,
@@ -157,6 +158,12 @@ export default function AdminSidebar() {
   const [sidebarCollapsed, setSidebarCollapsed] = useStoredBooleanFlag('admin-sidebar-collapsed');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const closeMobileMenu = () => setMobileMenuOpen(false);
+  const mobileDrawerCloseRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useAccessibleDialog<HTMLElement>({
+    open: mobileMenuOpen,
+    onClose: closeMobileMenu,
+    initialFocusRef: mobileDrawerCloseRef,
+  });
 
   function toggleCollapsed() {
     setSidebarCollapsed((current) => !current);
@@ -241,6 +248,9 @@ export default function AdminSidebar() {
         <LayoutDashboard className="h-5 w-5" />
       </button>
       <aside
+        ref={mobileDrawerRef}
+        role="dialog"
+        aria-modal="true"
         aria-label="Mobile admin navigation"
         aria-hidden={!mobileMenuOpen}
         inert={!mobileMenuOpen}
@@ -259,6 +269,7 @@ export default function AdminSidebar() {
             </span>
           </Link>
           <button
+            ref={mobileDrawerCloseRef}
             type="button"
             aria-label="Close admin navigation"
             onClick={closeMobileMenu}

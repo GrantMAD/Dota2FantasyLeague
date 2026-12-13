@@ -1,9 +1,10 @@
 'use client';
 
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { CheckCircle, X } from 'lucide-react';
 import { useToast } from '@/components/Toast';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 interface ScoringRule {
   id: number;
@@ -75,6 +76,12 @@ export default function AdminScoringPage() {
   const [historicalRange, setHistoricalRange] = useState({ seasonId: '1', gameweekFrom: '', gameweekTo: '' });
   // Publish modal state
   const [showPublishModal, setShowPublishModal] = useState(false);
+  const publishCloseRef = useRef<HTMLButtonElement>(null);
+  const publishDialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: showPublishModal,
+    onClose: () => setShowPublishModal(false),
+    initialFocusRef: publishCloseRef,
+  });
   const [publishGameweekId, setPublishGameweekId] = useState('');
 
   // Simulator state
@@ -698,10 +705,17 @@ export default function AdminScoringPage() {
         <>
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40" onClick={() => setShowPublishModal(false)} />
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-sm p-6">
+            <div
+              ref={publishDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="publish-scoring-title"
+              tabIndex={-1}
+              className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-sm p-6"
+            >
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-bold text-white">Publish Version {selectedVersion}</h2>
-                <button onClick={() => setShowPublishModal(false)} className="text-slate-400 hover:text-white p-1">
+                <h2 id="publish-scoring-title" className="text-lg font-bold text-white">Publish Version {selectedVersion}</h2>
+                <button ref={publishCloseRef} aria-label="Close publish dialog" onClick={() => setShowPublishModal(false)} className="text-slate-400 hover:text-white p-1">
                   <X className="w-4 h-4" />
                 </button>
               </div>

@@ -7,7 +7,7 @@ import type { LeagueRecord, StandingEntry } from '@/app/(dashboard)/leagues/type
 
 interface LeagueHeroProps {
   league: LeagueRecord;
-  onOpen: () => void;
+  onOpen: (trigger: HTMLButtonElement) => void;
 }
 
 export function LeagueHero({ league, onOpen }: LeagueHeroProps) {
@@ -69,7 +69,7 @@ export function LeagueHero({ league, onOpen }: LeagueHeroProps) {
           )}
           <button
             type="button"
-            onClick={onOpen}
+            onClick={(event) => onOpen(event.currentTarget)}
             className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-semibold text-amber-700 dark:text-amber-300 transition hover:border-amber-400 hover:bg-amber-500/20 shadow-xs"
           >
             View League

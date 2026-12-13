@@ -101,20 +101,9 @@ function ActivityCard({
       id={`activity-${activity.activity_id}`}
       className={`group relative overflow-hidden rounded-2xl border border-[var(--border)] border-l-4 ${config.borderAccent} bg-[var(--surface-raised)] shadow-sm transition hover:border-[var(--border-strong)] hover:shadow-md`}
     >
-      {/* Clickable Header that toggles expand/collapse */}
+      {/* Header */}
       <div
-        onClick={onToggleExpand}
-        className="flex items-start justify-between gap-3 p-4 sm:p-5 cursor-pointer select-none transition-colors hover:bg-[var(--surface)]/50"
-        role="button"
-        tabIndex={0}
-        aria-expanded={isExpanded}
-        aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${activity.title} by ${displayName(activity)}`}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggleExpand();
-          }
-        }}
+        className="flex items-start justify-between gap-3 p-4 sm:p-5 transition-colors hover:bg-[var(--surface)]/50"
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="relative shrink-0">
@@ -173,9 +162,15 @@ function ActivityCard({
           <time className="text-xs text-[var(--text-muted)] font-medium whitespace-nowrap" dateTime={activity.updated_at}>
             {formatRelativeTime(activity.updated_at)}
           </time>
-          <div className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--text-muted)] transition-colors group-hover:bg-[var(--surface)] group-hover:text-[var(--text-primary)]">
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            aria-expanded={isExpanded}
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${activity.title} by ${displayName(activity)}`}
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+          >
             {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </div>
+          </button>
         </div>
       </div>
 

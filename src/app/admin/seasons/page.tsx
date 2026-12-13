@@ -1,8 +1,9 @@
 'use client';
 
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calendar, Plus, ChevronDown, Check, X, Loader2, Clock } from 'lucide-react';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 interface GameweekRecord {
   id: number;
@@ -60,6 +61,12 @@ function formatDate(d: string | null) {
 
 // ─── New Season Modal ─────────────────────────────────────────────────────────
 function NewSeasonModal({ onClose, onCreated }: { onClose: () => void; onCreated: (s: SeasonRecord) => void }) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: true,
+    onClose,
+    initialFocusRef: closeButtonRef,
+  });
   const [name, setName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -97,12 +104,19 @@ function NewSeasonModal({ onClose, onCreated }: { onClose: () => void; onCreated
     <>
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40" onClick={onClose} />
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-md">
+        <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-season-title"
+          tabIndex={-1}
+          className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-md"
+        >
           <div className="flex items-center justify-between p-5 border-b border-slate-700">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
+            <h2 id="new-season-title" className="text-lg font-bold text-white flex items-center gap-2">
               <Plus className="w-5 h-5 text-amber-400" /> New Season
             </h2>
-            <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition-colors">
+            <button ref={closeButtonRef} aria-label="Close new season dialog" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 transition-colors">
               <X className="w-4 h-4" />
             </button>
           </div>

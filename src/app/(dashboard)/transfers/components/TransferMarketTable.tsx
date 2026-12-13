@@ -93,52 +93,72 @@ export function TransferMarketTable({
                   <tr className="bg-[var(--surface-raised)] border-b border-[var(--border)]">
                     <th
                       scope="col"
-                      onClick={() => onSortChange('name')}
-                      className="w-[46%] px-3 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider cursor-pointer hover:text-amber-500 dark:hover:text-amber-400 transition-colors select-none xl:w-auto xl:px-4"
+                      aria-sort={sortBy === 'name' ? (sortDesc ? 'descending' : 'ascending') : 'none'}
+                      className="w-[46%] px-3 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider xl:w-auto xl:px-4"
                     >
-                      <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onSortChange('name')}
+                        aria-label={`Sort by player name${sortBy === 'name' ? `, currently ${sortDesc ? 'descending' : 'ascending'}` : ''}`}
+                        className="flex items-center gap-1 rounded-sm hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:text-amber-400"
+                      >
                         <span>Player</span>
                         {sortBy === 'name' && (
                           sortDesc ? <ArrowDown className="h-3 w-3 text-amber-500 dark:text-amber-400" /> : <ArrowUp className="h-3 w-3 text-amber-500 dark:text-amber-400" />
                         )}
-                      </div>
+                      </button>
                     </th>
                     <th scope="col" className="hidden px-4 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-center xl:table-cell">Role</th>
                     <th
                       scope="col"
-                      onClick={() => onSortChange('price')}
-                      className="w-[28%] px-3 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-right cursor-pointer hover:text-amber-500 dark:hover:text-amber-400 transition-colors select-none xl:w-auto xl:px-4"
+                      aria-sort={sortBy === 'price' ? (sortDesc ? 'descending' : 'ascending') : 'none'}
+                      className="w-[28%] px-3 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-right xl:w-auto xl:px-4"
                     >
-                      <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onSortChange('price')}
+                        aria-label={`Sort by price${sortBy === 'price' ? `, currently ${sortDesc ? 'descending' : 'ascending'}` : ''}`}
+                        className="ml-auto flex items-center gap-1 rounded-sm hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:text-amber-400"
+                      >
                         <span>Price</span>
                         {sortBy === 'price' && (
                           sortDesc ? <ArrowDown className="h-3 w-3 text-amber-500 dark:text-amber-400" /> : <ArrowUp className="h-3 w-3 text-amber-500 dark:text-amber-400" />
                         )}
-                      </div>
+                      </button>
                     </th>
                     <th
                       scope="col"
-                      onClick={() => onSortChange('points')}
-                      className="hidden px-4 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-right cursor-pointer hover:text-amber-500 dark:hover:text-amber-400 transition-colors select-none xl:table-cell"
+                      aria-sort={sortBy === 'points' ? (sortDesc ? 'descending' : 'ascending') : 'none'}
+                      className="hidden px-4 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-right xl:table-cell"
                     >
-                      <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onSortChange('points')}
+                        aria-label={`Sort by form average${sortBy === 'points' ? `, currently ${sortDesc ? 'descending' : 'ascending'}` : ''}`}
+                        className="ml-auto flex items-center gap-1 rounded-sm hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:text-amber-400"
+                      >
                         <span>Form (Avg)</span>
                         {sortBy === 'points' && (
                           sortDesc ? <ArrowDown className="h-3 w-3 text-amber-500 dark:text-amber-400" /> : <ArrowUp className="h-3 w-3 text-amber-500 dark:text-amber-400" />
                         )}
-                      </div>
+                      </button>
                     </th>
                     <th
                       scope="col"
-                      onClick={() => onSortChange('ownership')}
-                      className="hidden px-4 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-right cursor-pointer hover:text-amber-500 dark:hover:text-amber-400 transition-colors select-none xl:table-cell"
+                      aria-sort={sortBy === 'ownership' ? (sortDesc ? 'descending' : 'ascending') : 'none'}
+                      className="hidden px-4 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-right xl:table-cell"
                     >
-                      <div className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onSortChange('ownership')}
+                        aria-label={`Sort by ownership${sortBy === 'ownership' ? `, currently ${sortDesc ? 'descending' : 'ascending'}` : ''}`}
+                        className="ml-auto flex items-center gap-1 rounded-sm hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:text-amber-400"
+                      >
                         <span>Own %</span>
                         {sortBy === 'ownership' && (
                           sortDesc ? <ArrowDown className="h-3 w-3 text-amber-500 dark:text-amber-400" /> : <ArrowUp className="h-3 w-3 text-amber-500 dark:text-amber-400" />
                         )}
-                      </div>
+                      </button>
                     </th>
                     <th scope="col" className="hidden px-4 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-right xl:table-cell">Last GW</th>
                     <th scope="col" className="w-[26%] px-3 py-3 text-xs font-semibold text-[var(--text-primary)] uppercase tracking-wider text-center xl:w-auto xl:px-4">Action</th>
@@ -213,9 +233,18 @@ export function TransferMarketTable({
                               </div>
                               <div className="min-w-0 flex-1">
                                 <div className="flex min-w-0 items-center gap-1.5 font-bold text-[var(--text-primary)] transition-colors group-hover:text-amber-500">
-                                  <span className="min-w-0 truncate" title={player.in_game_name || player.name}>
+                                  <button
+                                    type="button"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      onPlayerOpen(player);
+                                    }}
+                                    aria-label={`View ${player.in_game_name || player.name} details`}
+                                    className="min-w-0 truncate rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                                    title={player.in_game_name || player.name}
+                                  >
                                     {player.in_game_name || player.name}
-                                  </span>
+                                  </button>
                                   {isOwned && (
                                     <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                                       <CheckCircle2 className="h-3 w-3 shrink-0" />
@@ -301,6 +330,11 @@ export function TransferMarketTable({
                             <button
                               type="button"
                               onClick={(e) => onPlayerAction(player.id, player, e)}
+                              aria-label={
+                                isOwned
+                                  ? `Remove ${player.in_game_name || player.name} from squad`
+                                  : `Select ${player.in_game_name || player.name}`
+                              }
                               className={`transfer-action-button inline-flex items-center justify-center p-2 rounded-lg font-medium text-xs transition-all shadow-sm ${
                                 isOwned
                                   ? selectedPlayerOut === player.id

@@ -6,12 +6,14 @@ interface UseAccessibleDialogOptions {
   open: boolean;
   onClose: () => void;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  restoreFocusRef?: RefObject<HTMLElement | null>;
 }
 
 export function useAccessibleDialog<T extends HTMLElement = HTMLElement>({
   open,
   onClose,
   initialFocusRef,
+  restoreFocusRef,
 }: UseAccessibleDialogOptions): RefObject<T | null> {
   const dialogRef = useRef<T | null>(null);
   const onCloseRef = useRef(onClose);
@@ -27,6 +29,7 @@ export function useAccessibleDialog<T extends HTMLElement = HTMLElement>({
     const previouslyFocused = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
+    const restoreFocusTarget = restoreFocusRef?.current;
     const focusInitialElement = () => {
       const initialFocus = initialFocusRef?.current;
       (initialFocus && dialog.contains(initialFocus) ? initialFocus : dialog).focus();
@@ -37,7 +40,7 @@ export function useAccessibleDialog<T extends HTMLElement = HTMLElement>({
       ),
     ).filter((element) => element.getAttribute('aria-hidden') !== 'true' && element.getClientRects().length > 0);
 
-    focusInitialElement();
+    if (!dialog.contains(document.activeElement)) focusInitialElement();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -77,9 +80,10 @@ export function useAccessibleDialog<T extends HTMLElement = HTMLElement>({
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true);
       document.removeEventListener('focusin', containFocus);
-      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+      const focusTarget = restoreFocusTarget ?? previouslyFocused;
+      if (focusTarget?.isConnected) focusTarget.focus();
     };
-  }, [initialFocusRef, open]);
+  }, [initialFocusRef, open, restoreFocusRef]);
 
   return dialogRef;
 }

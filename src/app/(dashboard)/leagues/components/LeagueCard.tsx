@@ -7,7 +7,7 @@ import type { LeagueRecord, StandingEntry } from '@/app/(dashboard)/leagues/type
 
 interface LeagueCardProps {
   league: LeagueRecord;
-  onClick: () => void;
+  onClick: (trigger: HTMLElement) => void;
 }
 
 export function LeagueCard({ league, onClick }: LeagueCardProps) {
@@ -23,9 +23,18 @@ export function LeagueCard({ league, onClick }: LeagueCardProps) {
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       data-tour="leagues-card"
-      onClick={onClick}
-      className="group relative cursor-pointer overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
+      onClick={(event) => onClick(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick(event.currentTarget);
+        }
+      }}
+      aria-label={`View ${league.name} details`}
+      className="group relative w-full cursor-pointer overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-left shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
       style={{
         borderColor: `color-mix(in srgb, ${accent} 35%, var(--border))`,
         boxShadow: `0 12px 32px color-mix(in srgb, ${accent} 8%, transparent)`,

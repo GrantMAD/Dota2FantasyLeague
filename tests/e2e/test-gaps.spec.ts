@@ -922,6 +922,105 @@ test.describe('uncovered fantasy workflows', () => {
     await expect(mobileDrawer).toHaveAttribute('aria-hidden', 'true');
   });
 
+  test('Settings overview status cards are keyboard operable', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await signIn(page);
+    await page.goto('/settings');
+
+    const profileCard = page.getByRole('button', { name: 'Open Profile identity' });
+    await expect(profileCard).toBeVisible();
+    await profileCard.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/settings\?section=profile$/);
+    await expect(page.getByLabel('Display name')).toBeVisible();
+  });
+
+  test('league detail and nested dialogs support keyboard focus and Escape', async ({ page }) => {
+    await installFallbacks(page);
+    await installManagerShellMocks(page);
+    await page.route('**/api/leagues', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          leagues: [{
+            id: 21,
+            name: 'Keyboard Cup',
+            type: 'h2h',
+            privacyLevel: 'private',
+            description: 'Keyboard accessibility test league',
+            maxParticipants: 10,
+            currentParticipants: 2,
+            inviteCode: 'KEYBOARD',
+            standings: [{
+              userId: 'rival-id',
+              manager: 'Rival Manager',
+              username: 'rival-manager',
+              points: 120,
+              gwPoints: 20,
+              rank: 1,
+              wins: 3,
+              losses: 1,
+              draws: 0,
+              form: [],
+            }],
+            fixtures: [{
+              id: 31,
+              gameweekId: 4,
+              home: 'Rival Manager',
+              away: 'E2E Manager',
+              homePoints: 0,
+              awayPoints: 0,
+              winnerId: null,
+              isBye: false,
+            }],
+          }],
+          lastRecalculatedAt: null,
+        }),
+      });
+    });
+    await page.route('**/api/leagues/21/activity', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ activities: [] }),
+      });
+    });
+    await signIn(page);
+    await page.goto('/leagues');
+    await page.getByRole('button', { name: /Head-to-Head/ }).click();
+
+    const leagueCard = page.getByRole('button', { name: 'View Keyboard Cup details' });
+    await leagueCard.click();
+    const leagueDialog = page.getByRole('dialog', { name: 'Keyboard Cup' });
+    await expect(leagueDialog.getByRole('button', { name: 'Close league details' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(leagueDialog).toHaveCount(0);
+    await expect(leagueCard).toBeFocused();
+
+    await leagueCard.click();
+    const managerButton = page.getByRole('button', { name: 'View Rival Manager details' }).last();
+    await managerButton.click();
+    const managerDialog = page.getByRole('dialog', { name: 'Rival Manager' });
+    await expect(managerDialog.getByRole('button', { name: 'Close manager details' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(managerDialog).toHaveCount(0);
+    await expect(leagueDialog).toBeVisible();
+    await expect(managerButton).toBeFocused();
+
+    const fixtureButton = leagueDialog.getByRole('button', { name: /View Rival Manager versus E2E Manager/ });
+    await fixtureButton.click();
+    const fixtureDialog = page.getByRole('dialog', { name: 'Head-to-Head Matchup' });
+    await expect(fixtureDialog.getByRole('button', { name: 'Close fixture details' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(fixtureDialog).toHaveCount(0);
+    await expect(fixtureButton).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(leagueDialog).toHaveCount(0);
+    await expect(leagueCard).toBeFocused();
+  });
+
   test('high-use pages fit a phone viewport without horizontal page overflow', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installFallbacks(page);
@@ -939,6 +1038,23 @@ test.describe('uncovered fantasy workflows', () => {
 });
 
 test.describe('admin UI', () => {
+  test('mobile admin drawer traps focus, closes with Escape, and restores focus', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installFallbacks(page);
+    await installManagerShellMocks(page, { role: 'admin' });
+    await signIn(page);
+    await page.goto('/admin/dashboard');
+
+    const openButton = page.getByRole('button', { name: 'Open admin navigation' });
+    await openButton.click();
+    const drawer = page.locator('[aria-label="Mobile admin navigation"]');
+    await expect(page.getByRole('dialog', { name: 'Mobile admin navigation' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: 'Close admin navigation' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    await expect(openButton).toBeFocused();
+  });
+
   test('admin navigation and dashboard render mocked metrics', async ({ page }) => {
     await installFallbacks(page);
     await installManagerShellMocks(page, { role: 'admin' });

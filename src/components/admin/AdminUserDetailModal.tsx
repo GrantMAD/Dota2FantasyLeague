@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import {
   X,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useToast } from '@/components/Toast';
+import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 
 interface AdminUserDetailModalProps {
   userId: string | null;
@@ -159,6 +160,12 @@ export default function AdminUserDetailModal({
   const [editBio, setEditBio] = useState('');
   const [editTier, setEditTier] = useState('free');
   const [saving, setSaving] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useAccessibleDialog<HTMLDivElement>({
+    open: Boolean(userId),
+    onClose,
+    initialFocusRef: closeButtonRef,
+  });
 
   useEffect(() => {
     if (!userId) return;
@@ -250,7 +257,14 @@ export default function AdminUserDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden my-8 flex flex-col max-h-[90vh]">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-user-detail-title"
+        tabIndex={-1}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl shadow-2xl overflow-hidden my-8 flex flex-col max-h-[90vh]"
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-6 py-4 bg-slate-50 dark:bg-slate-800/50">
           <div className="flex items-center gap-3">
@@ -258,7 +272,7 @@ export default function AdminUserDetailModal({
               <User className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <h2 id="admin-user-detail-title" className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 {data?.user.display_name || data?.user.username || 'User Details'}
                 {data?.user.role === 'admin' && (
                   <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20">
@@ -277,7 +291,9 @@ export default function AdminUserDetailModal({
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
+            aria-label="Close user details"
             onClick={onClose}
             className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >

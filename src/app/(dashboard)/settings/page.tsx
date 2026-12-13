@@ -546,13 +546,15 @@ function SettingsContent() {
                     tabTarget: 'profile' as SettingsTab,
                   },
                 ].map((item) => (
-                  <div
+                  <button
+                    type="button"
                     key={item.label}
                     onClick={() => changeTab(item.tabTarget)}
-                    className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4.5 py-3.5 transition-all hover:border-cyan-500/40"
+                    aria-label={`Open ${item.label}`}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-raised)] px-4.5 py-3.5 text-left transition-all hover:border-cyan-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
                   >
-                    <div className="flex items-center gap-3">
-                      <div
+                    <span className="flex items-center gap-3">
+                      <span
                         className={`flex h-8 w-8 items-center justify-center rounded-lg ${
                           item.complete
                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -560,10 +562,10 @@ function SettingsContent() {
                         }`}
                       >
                         {item.complete ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                      </div>
+                      </span>
                       <span className="text-sm font-medium text-[var(--text-primary)]">{item.label}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
+                    </span>
+                    <span className="flex items-center gap-2">
                       <span
                         className={`text-xs font-semibold ${
                           item.complete
@@ -574,8 +576,8 @@ function SettingsContent() {
                         {item.status}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 ))}
               </div>
 
