@@ -15,6 +15,7 @@ interface DeadlineGameweekRow {
   gameweek_number: number;
   season_id: number;
   deadline: string;
+  is_international_break?: boolean | null;
 }
 
 interface FantasySeasonOwnerRow {
@@ -86,14 +87,15 @@ class SendDeadlineNotifications {
       
       const { data: gameweeks, error: gwError } = await this.supabase
         .from('gameweeks')
-        .select('id, gameweek_number, season_id, deadline')
+        .select('id, gameweek_number, season_id, deadline, is_international_break')
         .eq('status', 'upcoming')
         .gte('deadline', now.toISOString())
         .lte('deadline', tomorrow.toISOString());
 
       if (gwError) throw gwError;
 
-      const deadlineGameweeks = (gameweeks ?? []) as DeadlineGameweekRow[];
+      const deadlineGameweeks = ((gameweeks ?? []) as DeadlineGameweekRow[])
+        .filter((gw) => !gw.is_international_break);
       if (deadlineGameweeks.length === 0) {
         result.duration = Date.now() - startTime;
         return result;
