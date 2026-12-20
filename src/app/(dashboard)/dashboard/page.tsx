@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { Trophy, ArrowRight } from 'lucide-react';
 import { cookies } from 'next/headers';
 import { createSupabaseAuthClient, getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { getOrCreateFantasySeason } from '@/lib/fantasy-season';
@@ -514,7 +516,9 @@ async function fetchWhatsNew(userId: string): Promise<WhatsNewData | null> {
       const matchId = meta?.match_id ? Number(meta.match_id) : 0;
 
       let href = '/dashboard';
-      if ([
+      if (n.type === 'season_ended') {
+        href = '/season-recap';
+      } else if ([
         'live_squad_match',
         'match_finished',
         'match_data_processed',
@@ -530,7 +534,9 @@ async function fetchWhatsNew(userId: string): Promise<WhatsNewData | null> {
       }
 
       let kind: WhatsNewUpdate['kind'] = 'availability';
-      if ([
+      if (n.type === 'season_ended') {
+        href = '/season-recap';
+      } else if ([
         'live_squad_match',
         'match_finished',
         'match_data_processed',
@@ -560,20 +566,92 @@ async function fetchWhatsNew(userId: string): Promise<WhatsNewData | null> {
   }
 }
 
+async function fetchSeasonEndBannerState(): Promise<{
+  endedSeasonName: string;
+  nextSeasonName: string | null;
+  nextSeasonStartDate: string | null;
+} | null> {
+  try {
+    const supabase = getSupabaseServerClient();
+    const { data: seasons, error } = await supabase
+      .from('seasons')
+      .select('id, name, status, start_date')
+      .order('id', { ascending: false })
+      .limit(10);
+    if (error || !Array.isArray(seasons) || seasons.length === 0) return null;
+
+    const typed = seasons as Array<{ id: number; name: string; status: string; start_date: string | null }>;
+    if (typed.some((s) => s.status === 'active')) return null;
+
+    const endedSeason = typed.find((s) => s.status === 'ended');
+    if (!endedSeason) return null;
+
+    const nextSeason = typed.find((s) => s.status === 'planning') ?? null;
+    return {
+      endedSeasonName: endedSeason.name || 'Season',
+      nextSeasonName: nextSeason?.name ?? null,
+      nextSeasonStartDate: nextSeason?.start_date ?? null,
+    };
+  } catch (err) {
+    console.error('[DashboardPage RSC] fetchSeasonEndBannerState error:', err);
+    return null;
+  }
+}
+
 export default async function DashboardPage() {
   const userId = await getServerUserId();
 
   // If authenticated on the server, fetch data ahead of time.
   // If not authenticated server-side (e.g. mock test tokens like 'e2e-mock-token' or client-only mock routes),
   // do not redirect here; let proxy.ts and DashboardClient's client-side fetchWithAuth handle the session.
-  const [initialData, initialWhatsNew] = userId
-    ? await Promise.all([fetchDashboardData(userId), fetchWhatsNew(userId)])
-    : [null, null];
+  const [initialData, initialWhatsNew, seasonEndBanner] = userId
+    ? await Promise.all([
+        fetchDashboardData(userId),
+        fetchWhatsNew(userId),
+        fetchSeasonEndBannerState(),
+      ])
+    : [null, null, null];
 
   return (
-    <DashboardClient
-      initialData={initialData}
-      initialWhatsNew={initialWhatsNew}
-    />
+    <>
+      {seasonEndBanner && (
+        <section
+          aria-label="Season ended notice"
+          className="mb-6 flex flex-col gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-300">
+              <Trophy className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[var(--text-primary)] sm:text-base">
+                {seasonEndBanner.endedSeasonName} has ended
+              </h2>
+              <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+                {seasonEndBanner.nextSeasonName
+                  ? `${seasonEndBanner.nextSeasonName} is coming soon${
+                      seasonEndBanner.nextSeasonStartDate
+                        ? ` (starts ${new Date(seasonEndBanner.nextSeasonStartDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })})`
+                        : ''
+                    }. `
+                  : 'The next season is coming soon. '}
+                View your final results and highlights in your Season Recap.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/season-recap"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
+          >
+            View Season Recap
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </section>
+      )}
+      <DashboardClient
+        initialData={initialData}
+        initialWhatsNew={initialWhatsNew}
+      />
+    </>
   );
 }

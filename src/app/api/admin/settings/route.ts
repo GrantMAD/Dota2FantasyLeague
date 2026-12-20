@@ -3,6 +3,7 @@ import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { verifyAdminAuth, createErrorResponse } from '@/lib/auth-utils';
 import { logAuditAction } from '@/lib/audit-logger';
 import { withApiTelemetry } from '@/lib/api-telemetry';
+import { deliverPushNotifications, type PushNotificationCandidate } from '@/lib/push-notifications';
 
 
 interface AdminGameweekRow {
@@ -142,7 +143,64 @@ async function putHandler(request: NextRequest) {
         reason: 'Admin updated season settings',
       });
 
-      return NextResponse.json({ success: true, data });
+      // Notify enrolled managers when a season transitions to 'ended'
+      let notificationsSent = 0;
+      if (oldValues.status !== 'ended' && data.status === 'ended') {
+        try {
+          const { data: enrollments, error: enrollError } = await supabase
+            .from('fantasy_seasons')
+            .select('user_id')
+            .eq('season_id', data.id);
+
+          if (!enrollError && Array.isArray(enrollments) && enrollments.length > 0) {
+            const userIds = [...new Set(
+              enrollments
+                .map((row) => (row as { user_id: string | null }).user_id)
+                .filter((uid): uid is string => Boolean(uid)),
+            )];
+
+            if (userIds.length > 0) {
+              const title = `${data.name || 'Season'} has ended`;
+              const message = 'Final results are in! Check out your Season Recap to see your highlights. A new season is coming soon.';
+              const metadata = {
+                season_id: data.id,
+                season_name: data.name ?? null,
+                href: '/season-recap',
+              };
+
+              const rowsToInsert = userIds.map((userId) => ({
+                user_id: userId,
+                type: 'season_ended',
+                title,
+                message,
+                metadata,
+              }));
+
+              const { error: notifyError } = await supabase
+                .from('user_notifications')
+                .insert(rowsToInsert);
+
+              if (notifyError) {
+                console.error('[AdminSettings] Failed to insert season_ended notifications:', notifyError);
+              } else {
+                notificationsSent = rowsToInsert.length;
+                const pushCandidates: PushNotificationCandidate[] = userIds.map((userId) => ({
+                  userId,
+                  type: 'season_ended',
+                  title,
+                  body: message,
+                  metadata,
+                }));
+                await deliverPushNotifications(supabase, pushCandidates);
+              }
+            }
+          }
+        } catch (notifyErr) {
+          console.error('[AdminSettings] Error sending season_ended notifications:', notifyErr);
+        }
+      }
+
+      return NextResponse.json({ success: true, data, notificationsSent });
     }
 
     if (type === 'gameweek') {
