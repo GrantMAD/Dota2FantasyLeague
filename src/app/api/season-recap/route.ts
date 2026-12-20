@@ -4,6 +4,13 @@ import { getSupabaseServerClient } from '@/lib/db/supabase-server';
 import { withApiTelemetry } from '@/lib/api-telemetry';
 import { SEASON_RECAP_CARD_THEMES } from '@/lib/season-recap';
 import { renderSeasonRecapPng } from '@/lib/season-recap-png';
+import {
+  buildGameweekPointsBreakdown,
+  type PlayerPointCategories,
+  type PointsLineup,
+  type PointsPerformance,
+  type PointsPlayer,
+} from '@/lib/dashboard-points';
 
 export const runtime = 'nodejs';
 
@@ -12,6 +19,8 @@ type FantasySeasonRow = {
   season_id: number;
   total_points: number | null;
   global_rank: number | null;
+  triple_captain_gameweek_id: number | null;
+  bench_boost_gameweek_id: number | null;
 };
 
 type SeasonRow = {
@@ -29,10 +38,8 @@ type GameweekRow = {
   status: string;
 };
 
-type LineupRow = {
+type LineupRow = PointsLineup & {
   fantasy_season_id: number;
-  gameweek_id: number;
-  total_points: number | null;
 };
 
 type StandingRow = {
@@ -42,16 +49,28 @@ type StandingRow = {
   league_id: number | null;
 };
 
-type PlayerScoreRow = {
+type PerformanceRow = {
+  gameweek_id: number;
   player_id: number;
-  points_with_multiplier: number | null;
+  fantasy_points_breakdown:
+    | { total_points: number | null }
+    | Array<{ total_points: number | null }>
+    | null;
 };
 
-type PlayerRow = {
-  id: number;
-  name: string | null;
-  in_game_name: string | null;
-};
+function toTotalCategories(totalPoints: number): PlayerPointCategories {
+  return {
+    combat: totalPoints,
+    economy: 0,
+    objective: 0,
+    teamfight: 0,
+    win: 0,
+    series: 0,
+    performance: 0,
+    consistency: 0,
+    penalty: 0,
+  };
+}
 
 type LeagueStandingRow = {
   fantasy_season_id: number;
@@ -95,7 +114,7 @@ async function getHandler(request: NextRequest) {
     const db = supabase as any;
     const { data: fantasySeasonData, error: fantasySeasonError } = await db
       .from('fantasy_seasons')
-      .select('id, season_id, total_points, global_rank')
+      .select('id, season_id, total_points, global_rank, triple_captain_gameweek_id, bench_boost_gameweek_id')
       .eq('user_id', userId);
     if (fantasySeasonError) {
       throw new Error(`Failed to fetch your season records: ${fantasySeasonError.message}`);
@@ -125,7 +144,7 @@ async function getHandler(request: NextRequest) {
         .in('season_id', seasonIds)
         .order('gameweek_number', { ascending: true }),
       db.from('fantasy_lineups')
-        .select('fantasy_season_id, gameweek_id, total_points')
+        .select('id, fantasy_season_id, gameweek_id, total_points, carry_id, mid_id, offlane_id, support_id, hard_support_id, bench_1_id, bench_2_id, bench_3_id, captain_player_id, vice_captain_player_id')
         .in('fantasy_season_id', fantasySeasonIds),
       db.from('season_standings')
         .select('fantasy_season_id, gameweek_id, rank, league_id')
@@ -193,44 +212,58 @@ async function getHandler(request: NextRequest) {
       if (page.length < transferPageSize) break;
     }
 
-    const scoreRows: PlayerScoreRow[] = [];
-    if (finishedGameweekIds.length > 0) {
+    const finishedGameweekIdSet = new Set(finishedGameweekIds);
+    const finishedLineups = lineups.filter(
+      (lineup) => finishedFantasySeasonIds.includes(lineup.fantasy_season_id)
+        && finishedGameweekIdSet.has(lineup.gameweek_id),
+    );
+    const playerIds = [...new Set(finishedLineups.flatMap((lineup) => [
+      lineup.carry_id,
+      lineup.mid_id,
+      lineup.offlane_id,
+      lineup.support_id,
+      lineup.hard_support_id,
+      lineup.bench_1_id,
+      lineup.bench_2_id,
+      lineup.bench_3_id,
+    ].filter((playerId): playerId is number => playerId !== null)))];
+
+    const performanceRows: PerformanceRow[] = [];
+    if (finishedGameweekIds.length > 0 && playerIds.length > 0) {
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
-        const { data, error } = await db.from('gameweek_scores')
-          .select('fantasy_season_id, gameweek_id, player_id, points_with_multiplier')
-          .in('fantasy_season_id', finishedFantasySeasonIds)
+        const { data, error } = await db.from('player_performances')
+          .select('gameweek_id, player_id, fantasy_points_breakdown(total_points)')
           .in('gameweek_id', finishedGameweekIds)
+          .in('player_id', playerIds)
           .order('gameweek_id', { ascending: true })
           .range(offset, offset + pageSize - 1);
         if (error) throw new Error(`Failed to fetch season player scores: ${error.message}`);
-        const page = (data ?? []) as Array<PlayerScoreRow & {
-          fantasy_season_id: number;
-          gameweek_id: number;
-        }>;
-        scoreRows.push(...page);
+        const page = (data ?? []) as PerformanceRow[];
+        performanceRows.push(...page);
         if (page.length < pageSize) break;
       }
     }
 
-    const scoreBySeasonAndPlayer = new Map<string, number>();
-    for (const score of scoreRows as Array<PlayerScoreRow & { fantasy_season_id: number }>) {
-      const key = `${score.fantasy_season_id}:${score.player_id}`;
-      scoreBySeasonAndPlayer.set(
-        key,
-        (scoreBySeasonAndPlayer.get(key) ?? 0) + Number(score.points_with_multiplier ?? 0),
-      );
-    }
-    const playerIds = [...new Set(scoreRows.map((score) => score.player_id))];
+    const performances: PointsPerformance[] = performanceRows.map((row) => {
+      const breakdown = Array.isArray(row.fantasy_points_breakdown)
+        ? row.fantasy_points_breakdown[0] ?? null
+        : row.fantasy_points_breakdown;
+      return {
+        gameweek_id: row.gameweek_id,
+        player_id: row.player_id,
+        categories: toTotalCategories(Number(breakdown?.total_points ?? 0)),
+      };
+    });
+
     const playersResult = playerIds.length
-      ? await db.from('professional_players').select('id, name, in_game_name').in('id', playerIds)
+      ? await db.from('professional_players').select('id, name, in_game_name, primary_role').in('id', playerIds)
       : { data: [], error: null };
     if (playersResult.error) {
       throw new Error(`Failed to fetch top-scoring players: ${playersResult.error.message}`);
     }
-    const playersById = new Map<number, PlayerRow>(
-      ((playersResult.data ?? []) as PlayerRow[]).map((player) => [player.id, player]),
-    );
+    const players = (playersResult.data ?? []) as PointsPlayer[];
+    const gameweekNumbers = new Map(gameweeks.map((gameweek) => [gameweek.id, gameweek.gameweek_number]));
 
     const transferCounts = new Map<number, number>();
     for (const transfer of transferAuditRows) {
@@ -267,19 +300,36 @@ async function getHandler(request: NextRequest) {
           rank: standing.rank,
         }))
         .sort((a, b) => a.gameweek - b.gameweek);
-      const topScorer = [...scoreBySeasonAndPlayer.entries()]
-        .filter(([key]) => key.startsWith(`${fantasySeason.id}:`))
-        .sort((a, b) => b[1] - a[1])[0];
+      const closedLineups = lineups.filter(
+        (lineup) => lineup.fantasy_season_id === fantasySeason.id && closedGameweekIds.has(lineup.gameweek_id),
+      );
+      const breakdowns = buildGameweekPointsBreakdown({
+        lineups: closedLineups,
+        performances,
+        players,
+        gameweekNumbers,
+        tripleCaptainGameweekId: fantasySeason.triple_captain_gameweek_id ?? null,
+        benchBoostGameweekId: fantasySeason.bench_boost_gameweek_id ?? null,
+      });
+      const pointsByPlayer = new Map<number, { name: string; points: number }>();
+      for (const breakdown of breakdowns) {
+        for (const contributor of breakdown.contributors) {
+          const existing = pointsByPlayer.get(contributor.playerId);
+          pointsByPlayer.set(contributor.playerId, {
+            name: contributor.name,
+            points: (existing?.points ?? 0) + contributor.points,
+          });
+        }
+      }
+      const topScorer = [...pointsByPlayer.values()]
+        .filter((entry) => entry.points > 0)
+        .sort((a, b) => b.points - a.points)[0] ?? null;
       const bestGameweek = [...userLineups].sort((a, b) => b.points - a.points)[0] ?? null;
       const userLeagueRanks = leagueStandings
         .filter((standing) => standing.fantasy_season_id === fantasySeason.id)
         .map((standing) => standing.rank)
         .filter((rank): rank is number => rank != null && rank > 0);
       const bestLeagueRank = userLeagueRanks.length ? Math.min(...userLeagueRanks) : null;
-      const [, topPlayerIdString] = topScorer?.[0].split(':') ?? [];
-      const topPlayerPoints = topScorer?.[1] ?? 0;
-      const topPlayerId = Number(topPlayerIdString);
-      const topPlayer = Number.isInteger(topPlayerId) ? playersById.get(topPlayerId) : null;
 
       return {
         seasonId: fantasySeason.season_id,
@@ -296,10 +346,10 @@ async function getHandler(request: NextRequest) {
               finalRank: userStandings[userStandings.length - 1].rank,
             }
           : null,
-        topPlayer: topPlayer
+        topPlayer: topScorer
           ? {
-              name: topPlayer.in_game_name || topPlayer.name || 'Player',
-              points: Number(Number(topPlayerPoints).toFixed(1)),
+              name: topScorer.name,
+              points: Number(topScorer.points.toFixed(1)),
             }
           : null,
         transferCount: transferCounts.get(fantasySeason.id) ?? 0,
