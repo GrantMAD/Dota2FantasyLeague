@@ -79,7 +79,7 @@ async function postHandler(request: NextRequest) {
     const supabase = getSupabaseServerClient();
     const { data, error } = await supabase
       .from('seasons')
-      .insert([body])
+      .insert([{ ...(body as Record<string, unknown>), name: typeof (body as Record<string, unknown>).name === 'string' ? ((body as Record<string, unknown>).name as string).trim() : (body as Record<string, unknown>).name, slug: typeof (body as Record<string, unknown>).slug === 'string' && ((body as Record<string, unknown>).slug as string).trim().length > 0 ? ((body as Record<string, unknown>).slug as string).trim().toLowerCase() : String((body as Record<string, unknown>).name ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') }])
       .select();
     
     if (error) {
