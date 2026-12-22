@@ -278,9 +278,10 @@ class CalculateGlobalRankings {
       const season = seasonData as SeasonIdRow | null;
       
       if (!season) {
-         result.errors.push('No active season found');
-         result.duration = Date.now() - startTime;
-         return result;
+        console.log('[GlobalRankings] No active season found; skipping rankings calculation.');
+        result.success = true;
+        result.duration = Date.now() - startTime;
+        return result;
       }
 
       const rankingResult = await this.calculateGlobalRankings(season.id, options.seasonLimit);
