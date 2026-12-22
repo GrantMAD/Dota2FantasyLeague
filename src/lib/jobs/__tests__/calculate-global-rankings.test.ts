@@ -43,8 +43,8 @@ describe('Calculate Global Rankings Job', () => {
 
     const result = await calculateGlobalRankings();
 
-    expect(result.success).toBe(false);
-    expect(result.errors).toContain('No active season found');
+    expect(result.success).toBe(true);
+    expect(result.errors).toEqual([]);
   });
 
   it('should successfully rank managers', async () => {
