@@ -65,6 +65,41 @@ type JobName =
   | 'purge-interaction-telemetry'
   | 'auto-resolve-conflicts';
 
+const REQUIRES_ACTIVE_SEASON = new Set<JobName>([
+  'fetch-matches',
+  'fetch-match-details',
+  'process-completed-matches',
+  'calculate-fantasy-scores',
+  'recalculate-gameweeks',
+  'recalculate-leagues',
+  'calculate-global-rankings',
+  'update-player-prices',
+  'send-deadline-notifications',
+  'send-price-change-notifications',
+  'send-rank-notifications',
+  'transition-gameweeks',
+]);
+
+async function hasActiveSeason(): Promise<boolean> {
+  try {
+    const supabase = getSupabaseServerClient();
+    const { data, error } = await supabase
+      .from('seasons')
+      .select('id')
+      .eq('status', 'active')
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      console.warn('[Scheduler] Failed to check active season; proceeding with job:', error.message);
+      return true;
+    }
+    return Boolean(data?.id);
+  } catch (error) {
+    console.warn('[Scheduler] Error checking active season; proceeding with job:', error);
+    return true;
+  }
+}
+
 interface JobDefinition {
   name: JobName;
   schedule: string; // Cron-like format
@@ -409,6 +444,18 @@ export async function runJob(jobName: JobName, options?: JobRunOptions): Promise
 
   runningJobs.set(jobName, result);
   console.log(`[Scheduler] Starting job: ${jobName}`);
+
+  if (REQUIRES_ACTIVE_SEASON.has(jobName) && !(await hasActiveSeason())) {
+    result.status = 'skipped';
+    result.error = 'No active season found';
+    result.completedAt = new Date();
+    result.duration = result.completedAt.getTime() - result.startedAt.getTime();
+    console.log(`[Scheduler] No active season found; skipping job: ${jobName}`);
+    runningJobs.set(jobName, result);
+    recordJobHistory({ ...result });
+    await persistJobExecution(result);
+    return result;
+  }
 
   const executionId = randomUUID();
   let lockAcquired = false;
