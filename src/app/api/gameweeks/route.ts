@@ -62,6 +62,7 @@ async function getHandler(request: NextRequest) {
         end_date,
         deadline,
         status,
+        is_international_break,
         created_at
       `)
       .order('gameweek_number', { ascending: true });

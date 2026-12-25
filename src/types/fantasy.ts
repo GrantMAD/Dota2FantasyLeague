@@ -190,6 +190,7 @@ export interface GameweekRow {
   end_date: string;
   deadline: string;
   status: 'upcoming' | 'active' | 'closed' | 'locked';
+  is_international_break?: boolean;
   match_count: number;
   live_match_count?: number;
   global_average?: number | null;

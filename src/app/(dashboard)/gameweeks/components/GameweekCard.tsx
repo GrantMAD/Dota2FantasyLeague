@@ -66,8 +66,14 @@ export function GameweekCard({ gameweek, compact = false, expanded, onExpandedCh
             <span>Deadline {formatGameweekDeadline(gameweek.deadline)}</span>
           </div>
 
-          {(doubleTeams.length > 0 || blankTeams.length > 0) && (
+          {(gameweek.is_international_break || doubleTeams.length > 0 || blankTeams.length > 0) && (
             <div className="mb-4 flex flex-wrap gap-2">
+              {gameweek.is_international_break && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-sky-700 dark:text-sky-300">
+                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  Break Week
+                </span>
+              )}
               {doubleTeams.length > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
                   <Zap className="h-3.5 w-3.5" />

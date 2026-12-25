@@ -91,7 +91,7 @@ const initialData: AnalyticsData = {
 };
 
 function AnalyticsKpiValue({ value }: { value: string | number }) {
-  const animatedValue = useCountUp(value, 2000);
+  const animatedValue = useCountUp(value, 650);
   return (
     <p className="mt-3 text-3xl font-black text-[var(--text-primary)]">
       {animatedValue}

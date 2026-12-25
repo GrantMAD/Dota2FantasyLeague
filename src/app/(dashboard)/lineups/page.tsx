@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { canOptimizeImage } from '@/lib/optimized-image';
-import { ArrowRight, Check, CircleAlert, Info, UserCheck, TrendingUp, TrendingDown, Minus, Clock, ShieldCheck, Lock, Sparkles, ChevronDown, Users, Zap } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, Info, Loader2, UserCheck, TrendingUp, TrendingDown, Minus, Clock, ShieldCheck, Lock, Sparkles, ChevronDown, Users, Zap } from 'lucide-react';
 import { useToast } from '@/components/Toast';
 import { useAccessibleDialog } from '@/components/use-accessible-dialog';
 import { formatLineupSlotName, isPlayerRoleCompatibleWithSlot, LINEUP_STARTER_SLOTS } from '@/lib/lineup-roles';
@@ -104,13 +104,6 @@ function LineupFixtureDetails({
     </div>
   );
 }
-
-const SpinnerIcon = () => (
-  <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-  </svg>
-);
 
 function formatTimeUntilDeadline(value: string): string {
   const deadlineTime = new Date(value).getTime();
@@ -772,7 +765,7 @@ export default function LineupsPage() {
               }}
             >
               {saving ? (
-                <><SpinnerIcon /> Saving...</>
+                <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Saving...</>
               ) : lineupLocked ? (
                 <><Lock className="h-4 w-4" /> Lineup Locked</>
               ) : (
@@ -1547,7 +1540,7 @@ export default function LineupsPage() {
                 }`}
               >
                 {activating ? (
-                  <><SpinnerIcon /> Activating...</>
+                  <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Activating...</>
                 ) : 'Confirm Activation'}
               </button>
             </div>
