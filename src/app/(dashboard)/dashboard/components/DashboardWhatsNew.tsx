@@ -48,7 +48,7 @@ export interface WhatsNewGameweek {
 
 export interface WhatsNewUpdate {
   id: number;
-  kind: 'price_change' | 'availability' | 'league' | 'live_match';
+  kind: 'price_change' | 'availability' | 'league' | 'live_match' | 'season_ended';
   title: string;
   message: string;
   createdAt: string;
@@ -73,7 +73,8 @@ export type WhatsNewCategory =
   | 'live_match'
   | 'league'
   | 'tournament'
-  | 'friend';
+  | 'friend'
+  | 'season_ended';
 
 export type FeedItemChild =
   | { type: 'friend'; data: FriendActivity }
@@ -151,6 +152,19 @@ export function getCategoryTheme(category: WhatsNewCategory) {
         text: 'text-violet-600 dark:text-violet-400',
         chevronColor: 'text-violet-600 dark:text-violet-400',
       };
+    case 'season_ended':
+      return {
+        label: 'Season Updates',
+        singleLabel: 'Season Ended',
+        itemNoun: 'season updates',
+        icon: Trophy,
+        border: 'border-l-amber-500/80',
+        bgGradient: 'from-amber-500/[0.06] to-transparent',
+        hoverBg: 'hover:bg-amber-500/[0.1]',
+        badge: 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300',
+        text: 'text-amber-700 dark:text-amber-300',
+        chevronColor: 'text-amber-700 dark:text-amber-300',
+      };
     case 'tournament':
       return {
         label: 'Active Tournaments',
@@ -198,6 +212,7 @@ export function groupFeedItems(
   const liveMatchUpdates: WhatsNewUpdate[] = [];
   const priceChanges: WhatsNewUpdate[] = [];
   const leagueUpdates: WhatsNewUpdate[] = [];
+  const seasonUpdates: WhatsNewUpdate[] = [];
   const tournamentEvents: WhatsNewEvent[] = [];
 
   for (const item of rawFeedItems) {
@@ -212,6 +227,8 @@ export function groupFeedItems(
         liveMatchUpdates.push(item.data);
       } else if (item.data.kind === 'league') {
         leagueUpdates.push(item.data);
+      } else if (item.data.kind === 'season_ended') {
+        seasonUpdates.push(item.data);
       } else {
         availabilityUpdates.push(item.data);
       }
@@ -261,6 +278,16 @@ export function groupFeedItems(
       'Friend Activity',
     );
 
+    addCategory(
+      'season_ended',
+      seasonUpdates.map((u) => ({ type: 'update' as const, data: u })),
+      (count, first) => ({
+        title: count === 1 && first.type === 'update' ? first.data.title : `${count} season updates`,
+        preview: first.type === 'update' ? first.data.message : 'Final season results and recap available.',
+        latestDate: first.type === 'update' ? first.data.createdAt : new Date(0).toISOString(),
+      }),
+      'Season Update',
+    );
     addCategory(
       'availability',
       availabilityUpdates.map((u) => ({ type: 'update' as const, data: u })),
@@ -332,6 +359,16 @@ export function groupFeedItems(
       'Tournament',
     );
   } else if (filter === 'squad') {
+    addCategory(
+      'season_ended',
+      seasonUpdates.map((u) => ({ type: 'update' as const, data: u })),
+      (count, first) => ({
+        title: count === 1 && first.type === 'update' ? first.data.title : `${count} season updates`,
+        preview: first.type === 'update' ? first.data.message : 'Final season results and recap available.',
+        latestDate: first.type === 'update' ? first.data.createdAt : new Date(0).toISOString(),
+      }),
+      'Season Update',
+    );
     addCategory(
       'availability',
       availabilityUpdates.map((u) => ({ type: 'update' as const, data: u })),

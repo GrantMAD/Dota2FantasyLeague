@@ -535,7 +535,7 @@ async function fetchWhatsNew(userId: string): Promise<WhatsNewData | null> {
 
       let kind: WhatsNewUpdate['kind'] = 'availability';
       if (n.type === 'season_ended') {
-        href = '/season-recap';
+        kind = 'season_ended';
       } else if ([
         'live_squad_match',
         'match_finished',
