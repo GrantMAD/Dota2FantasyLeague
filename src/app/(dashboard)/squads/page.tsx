@@ -8,8 +8,6 @@ import {
   Users,
   LayoutGrid,
   MapPin,
-  TrendingDown,
-  ArrowRight,
   Wallet,
   History,
   X,
