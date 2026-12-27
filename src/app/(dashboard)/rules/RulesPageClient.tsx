@@ -27,7 +27,6 @@ import {
   defaultCalculatorInputs,
   roleBenchmarks,
   roleNames,
-  type CalculatorField,
   type CalculatorInputs,
   type RoleName,
 } from './rules-calculator';

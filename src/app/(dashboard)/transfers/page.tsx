@@ -17,8 +17,12 @@ import type { FantasyPlayer as TransferPlayer } from '@/types/fantasy';
 import { TransferMarketFilters } from './components/TransferMarketFilters';
 import { TransferMarketTable } from './components/TransferMarketTable';
 import { TransferSquadPanel } from './components/TransferSquadPanel';
+import dynamic from 'next/dynamic';
 import { TransferSuggestionsPanel } from './components/TransferSuggestionsPanel';
-import { TransferPlayerDetailsModal } from './components/TransferPlayerDetailsModal';
+
+const TransferPlayerDetailsModal = dynamic(
+  () => import('./components/TransferPlayerDetailsModal').then((mod) => mod.TransferPlayerDetailsModal),
+);
 import {
   STARTER_ROLES,
   SQUAD_MAX_SIZE,
