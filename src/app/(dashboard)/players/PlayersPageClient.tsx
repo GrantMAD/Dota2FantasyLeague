@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   ShieldCheck,
   Search,
-  ChevronDown,
   X,
   Shield,
   Swords,
