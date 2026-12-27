@@ -6,7 +6,6 @@ import Image from 'next/image';
 import {
   Trophy,
   TrendingUp,
-  AlertTriangle,
   ArrowRight,
   Flame,
   Radio,
