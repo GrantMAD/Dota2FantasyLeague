@@ -9,13 +9,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTheme, type Theme } from '@/components/theme/ThemeProvider';
 import { useToast } from '@/components/Toast';
 import { useHeaderData } from '@/context/HeaderDataContext';
-import { getCountryOptions } from '@/lib/country-options';
 import {
-  LayoutDashboard,
-  User,
-  UserPen,
   Bell,
-  Shield,
   CheckCircle2,
   AlertTriangle,
   Moon,
