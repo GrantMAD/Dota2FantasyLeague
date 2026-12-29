@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PREMIUM_ENABLED } from '@/lib/premium';
 import {
   ArrowRight,
   BookOpen,
@@ -303,22 +304,23 @@ export default function LearnPage() {
         </div>
       </section>
 
-      {/* Premium Intelligence Callout Banner */}
-      <Link
-        href="/premium"
-        className="group flex flex-col gap-4 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-[var(--surface)] to-[var(--surface)] p-6 sm:p-8 transition-all hover:border-amber-400/60 shadow-sm sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-600 dark:text-amber-400">Advanced tools</p>
-          <h2 className="mt-1 text-xl font-bold text-[var(--text-primary)]">Premium fantasy intelligence</h2>
-          <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-            Explore predictive modeling, optimal transfer solvers, and deeper player analytics.
-          </p>
-        </div>
-        <span className="shrink-0 inline-flex items-center gap-1 text-sm font-bold text-amber-600 dark:text-amber-400 transition group-hover:translate-x-1">
-          Explore Premium <ArrowRight className="h-4 w-4" />
-        </span>
-      </Link>
+      {PREMIUM_ENABLED && (
+        <Link
+          href="/premium"
+          className="group flex flex-col gap-4 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-[var(--surface)] to-[var(--surface)] p-6 sm:p-8 transition-all hover:border-amber-400/60 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-600 dark:text-amber-400">Advanced tools</p>
+            <h2 className="mt-1 text-xl font-bold text-[var(--text-primary)]">Premium fantasy intelligence</h2>
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+              Explore predictive modeling, optimal transfer solvers, and deeper player analytics.
+            </p>
+          </div>
+          <span className="shrink-0 inline-flex items-center gap-1 text-sm font-bold text-amber-600 dark:text-amber-400 transition group-hover:translate-x-1">
+            Explore Premium <ArrowRight className="h-4 w-4" />
+          </span>
+        </Link>
+      )}
 
       <LearningResourcesNav currentPage="learn" />
     </div>
