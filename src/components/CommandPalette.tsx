@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Compass, Search, Shield, Sparkles, Swords, Trophy, User, X } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
+import { PREMIUM_ENABLED } from '@/lib/premium';
 import { useAccessibleDialog } from './use-accessible-dialog';
 import type { SearchResultItem } from './header-types';
 
@@ -29,7 +30,9 @@ const staticNavigationItems: SearchResultItem[] = [
   { id: 'nav-help', title: 'Help', subtitle: 'Guides and support', category: 'Navigation', href: '/help' },
   { id: 'nav-recap', title: 'Season Recap', subtitle: 'Review and share a finished season', category: 'Navigation', href: '/season-recap' },
   { id: 'nav-learn', title: 'Learn Hub', subtitle: 'Guide, rules and fantasy basics', category: 'Pages', href: '/learn' },
-  { id: 'nav-premium', title: 'Premium Tools', subtitle: 'Advanced analytics and fantasy tools', category: 'Pages', href: '/premium' },
+  ...(PREMIUM_ENABLED
+    ? [{ id: 'nav-premium', title: 'Premium Tools', subtitle: 'Advanced analytics and fantasy tools', category: 'Pages' as const, href: '/premium' }]
+    : []),
 ];
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {

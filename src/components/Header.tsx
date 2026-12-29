@@ -22,7 +22,7 @@ import { NotificationDropdown } from './NotificationDropdown';
 import { QuickStatsBar } from './QuickStatsBar';
 import { DashboardNavigation } from './DashboardNavigation';
 import { useHeaderData } from '@/context/HeaderDataContext';
-import { isPremiumUser } from '@/lib/premium';
+import { isPremiumUser, PREMIUM_ENABLED } from '@/lib/premium';
 
 const LazyCommandPalette = dynamic(
   () => import('./CommandPalette').then((module) => module.CommandPalette),
@@ -246,7 +246,7 @@ export const Header = memo(function Header() {
       </Link>
       {/* Menu links */}
       <div className="p-1.5">
-        {!isPremiumUser(profile) && (
+        {PREMIUM_ENABLED && !isPremiumUser(profile) && (
           <Link
             href="/premium"
             onClick={() => setUserMenuOpen(false)}
@@ -366,7 +366,7 @@ export const Header = memo(function Header() {
               {/* Fantasy HUD Pills — now visible from xl instead of 2xl */}
               <QuickStatsBar
                 quickStats={quickStats}
-                isPremium={isPremiumUser(profile)}
+                isPremium={PREMIUM_ENABLED && isPremiumUser(profile)}
                 hideGameweek={pathname === '/dashboard'}
               />
 

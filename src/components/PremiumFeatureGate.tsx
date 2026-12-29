@@ -1,11 +1,13 @@
 'use client';
 
 import { isPremiumFeatureUnlocked } from '@/lib/analytics';
+import { PREMIUM_ENABLED } from '@/lib/premium';
 
 const userTier = 'pro';
 const requiredTier = 'pro';
 
 export function PremiumFeatureGate() {
+  if (!PREMIUM_ENABLED) return null;
   const unlocked = isPremiumFeatureUnlocked(userTier, requiredTier);
 
   return (

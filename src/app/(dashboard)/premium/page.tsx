@@ -12,6 +12,8 @@ import {
   WandSparkles,
   Flame,
 } from 'lucide-react';
+import { redirect } from 'next/navigation';
+import { PREMIUM_ENABLED } from '@/lib/premium';
 import { PremiumWaitlistButton, PremiumWaitlistProvider } from './PremiumWaitlist';
 
 const features = [
@@ -72,6 +74,9 @@ export const metadata = {
 };
 
 export default function PremiumPage() {
+  if (!PREMIUM_ENABLED) {
+    redirect('/dashboard');
+  }
   return (
     <PremiumWaitlistProvider>
       <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">

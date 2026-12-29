@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { fetchWithAuth } from '@/lib/fetch-with-auth';
 import { useToast } from '@/components/Toast';
+import { PREMIUM_ENABLED } from '@/lib/premium';
 import {
   Sparkles,
   Flame,
@@ -38,6 +39,21 @@ interface DifferentialScoutPanelProps {
 }
 
 export function DifferentialScoutPanel({
+  selectedPlayerInId,
+  onSelectPlayerIn,
+  defaultCollapsed = false,
+}: DifferentialScoutPanelProps) {
+  if (!PREMIUM_ENABLED) return null;
+  return (
+    <DifferentialScoutPanelInner
+      selectedPlayerInId={selectedPlayerInId}
+      onSelectPlayerIn={onSelectPlayerIn}
+      defaultCollapsed={defaultCollapsed}
+    />
+  );
+}
+
+function DifferentialScoutPanelInner({
   selectedPlayerInId,
   onSelectPlayerIn,
   defaultCollapsed = false,
