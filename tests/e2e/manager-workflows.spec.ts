@@ -892,6 +892,10 @@ test.describe('manager fantasy workflows', () => {
   });
 
   test('loads an off-page Differential Scout player into Trade Review', async ({ page }) => {
+    test.skip(
+      process.env.NEXT_PUBLIC_PREMIUM_ENABLED !== 'true',
+      'Differential Scout is hidden while PREMIUM_ENABLED is false.',
+    );
     await installFallbackRoutes(page);
     const ownedPlayers = players.slice(0, 8).map((player) => ({
       ...player,
