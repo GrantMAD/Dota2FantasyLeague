@@ -6,6 +6,7 @@ import type { KeyboardEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import Link from 'next/link';
+import { PREMIUM_ENABLED } from '@/lib/premium';
 import { useCountUp } from '@/hooks/useCountUp';
 import { useToast } from '@/components/Toast';
 import {
@@ -315,7 +316,9 @@ function AnalyticsDashboardContent() {
             <h1 className="text-3xl font-black tracking-tight text-[var(--text-primary)]">Analytics Hub</h1>
             <p className="mt-2 text-sm text-[var(--text-secondary)]">Track your team form, market value, and the top scoring opportunities in the current meta.</p>
           </div>
-          <Link href="/premium" className="inline-flex items-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200 transition hover:bg-amber-500/20">Explore Premium Tools →</Link>
+          {PREMIUM_ENABLED && (
+            <Link href="/premium" className="inline-flex items-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm font-semibold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200 transition hover:bg-amber-500/20">Explore Premium Tools →</Link>
+          )}
         </div>
 
         <div
